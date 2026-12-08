@@ -1,5 +1,7 @@
 package com.example.caprichoapp.feature.history
 
+import com.example.caprichoapp.core.designsystem.Spacing
+import com.example.caprichoapp.core.designsystem.components.MascotMessageState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,7 +111,7 @@ fun HistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = Spacing.ScreenHorizontal, vertical = Spacing.ScreenVertical),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -153,7 +155,7 @@ fun HistoryScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Spacing.HeaderToContent))
 
         // El error de carga va arriba: con la lista vacía quedaba fuera de la pantalla
         state.error?.let { message ->
@@ -185,7 +187,7 @@ fun HistoryScreen(
 
             // El resumen es parte de la lista: todo se desplaza junto y queda más lugar para los gastos
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Section),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "summary") {
@@ -299,37 +301,20 @@ private fun freeBalanceColor(): Color = if (isDarkTheme()) Color(0xFF0EA5E9) els
 
 @Composable
 private fun EmptyHistoryState(onAddClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        TamagotchiCard(Modifier.fillMaxWidth(), showControls = false) { lcd ->
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Mascot(mood = MascotMood.Thinking, modifier = Modifier.size(110.dp))
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Todavía no cargaste gastos.\nCon ellos armamos tu estrategia de ahorro.",
-                    style = CaprichoTheme.pixelText.lcd,
-                    color = lcd.lcdInk,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
-        PixelButton(
-            text = "Agregar mi primer gasto",
-            onClick = onAddClick,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    MascotMessageState(
+        mood = MascotMood.Thinking,
+        messages = listOf(
+            "Todavía no cargaste gastos.",
+            "Con tus gastos armamos tu estrategia de ahorro.",
+        ),
+        action = {
+            PixelButton(
+                text = "Agregar mi primer gasto",
+                onClick = onAddClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    )
 }
 
 private fun Double.formatPercentage(): String {

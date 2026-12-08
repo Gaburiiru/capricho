@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.caprichoapp.core.designsystem.components.LowSalaryConfirmDialog
 import com.example.caprichoapp.core.designsystem.CaprichoTheme
+import com.example.caprichoapp.core.designsystem.Spacing
 import com.example.caprichoapp.core.designsystem.mascot.Mascot
 import com.example.caprichoapp.core.designsystem.mascot.MascotMood
 import com.example.caprichoapp.core.designsystem.pixel.PixelAmountField
@@ -71,11 +72,12 @@ fun ProfileScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = Spacing.ScreenHorizontal, vertical = Spacing.ScreenVertical),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Section),
     ) {
-        Mascot(MascotMood.Idle, Modifier.size(110.dp))
+        // Al editar, la mascota se achica para que el formulario y "Guardar" entren en pantalla
+        Mascot(MascotMood.Idle, Modifier.size(if (state.isEditing) 72.dp else 110.dp))
 
         if (!state.isEditing) {
             if (profile != null) {
@@ -87,8 +89,6 @@ fun ProfileScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-
-                Spacer(Modifier.height(8.dp))
 
                 Column(
                     modifier = Modifier
@@ -110,7 +110,7 @@ fun ProfileScreen(
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.ContentToActions - Spacing.Section))
 
                 PixelButton(
                     text = "Editar mi perfil",
@@ -120,7 +120,6 @@ fun ProfileScreen(
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
             PixelTextButton(text = "Cerrar sesión", onClick = onSignOut)
         } else {
             // Modo edición
@@ -177,7 +176,8 @@ fun ProfileScreen(
                         value = state.salary,
                         onValueChange = viewModel::onSalaryChange,
                         label = "Sueldo mensual ($)",
-                        initiallyExpanded = true,
+                        // Teclado plegado: se abre con "Editar" y la pantalla no arranca larguísima
+                        initiallyExpanded = false,
                     )
                     state.salaryError?.let { err ->
                         val msg = when (err) {
@@ -201,8 +201,8 @@ fun ProfileScreen(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.ContentToActions - Spacing.Section),
+                verticalArrangement = Arrangement.spacedBy(Spacing.ButtonGap),
             ) {
                 PixelButton(
                     text = if (state.isSaving) "Guardando..." else "Guardar cambios",
