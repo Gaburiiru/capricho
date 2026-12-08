@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 
 /**
@@ -28,6 +29,7 @@ fun PixelTypewriterText(
     color: Color,
     modifier: Modifier = Modifier,
     minLines: Int = 1,
+    maxLines: Int = Int.MAX_VALUE,
     charDelayMs: Long = 38,
     onTypingChanged: (Boolean) -> Unit = {},
 ) {
@@ -52,13 +54,20 @@ fun PixelTypewriterText(
             color = Color.Transparent,
             textAlign = TextAlign.Center,
             minLines = minLines,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
         )
+        // Mismo ancho que el texto completo: las líneas quedan centradas mientras se escribe
+        // (antes el texto a medio escribir arrancaba pegado a la izquierda)
         Text(
             text = text.take(visibleChars),
             style = style,
             color = color,
             textAlign = TextAlign.Center,
             minLines = minLines,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.matchParentSize(),
         )
     }
 }

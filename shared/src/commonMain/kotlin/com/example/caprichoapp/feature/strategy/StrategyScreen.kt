@@ -1,5 +1,7 @@
 package com.example.caprichoapp.feature.strategy
 
+import com.example.caprichoapp.core.designsystem.Spacing
+import com.example.caprichoapp.core.designsystem.components.MascotMessageState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,7 +59,9 @@ fun StrategyScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            // Sin barra inferior en esta pantalla: el final de la lista no queda bajo la barra del sistema
+            .navigationBarsPadding()
+            .padding(horizontal = Spacing.ScreenHorizontal, vertical = Spacing.ScreenVertical),
     ) {
         // Volver como ícono (igual que en el flujo del capricho) y el título al lado
         Row(
@@ -84,20 +89,22 @@ fun StrategyScreen(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(Spacing.HeaderToContent))
 
         when (val state = uiState) {
             is StrategyUiState.Loading -> {
-                StatusMessage(
+                MascotMessageState(
                     mood = MascotMood.Thinking,
-                    message = "Estoy armando tu estrategia...",
+                    messages = listOf("Estoy armando tu estrategia..."),
                 )
             }
 
             is StrategyUiState.Error -> {
-                StatusMessage(
+                // El error puede ser largo: la tele dice algo corto y el detalle va debajo
+                MascotMessageState(
                     mood = MascotMood.Worried,
-                    message = state.message,
+                    messages = listOf("Uy, no pude armar tu estrategia."),
+                    detail = state.message,
                     action = {
                         PixelButton(
                             text = "Reintentar",
@@ -115,49 +122,13 @@ fun StrategyScreen(
     }
 }
 
-/** Mascota con un mensaje, centrada en la pantalla: sirve para "cargando" y para los errores. */
-@Composable
-private fun StatusMessage(
-    mood: MascotMood,
-    message: String,
-    action: (@Composable () -> Unit)? = null,
-) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TamagotchiCard(modifier = Modifier.fillMaxWidth(), brand = null, showControls = false) { lcd ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Mascot(mood = mood, modifier = Modifier.size(104.dp))
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = lcd.lcdInk,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        if (action != null) {
-            Spacer(Modifier.height(20.dp))
-            action()
-        }
-    }
-}
-
 @Composable
 private fun StrategyContent(data: StrategyResponse) {
     val colors = MaterialTheme.colorScheme
     val shape = remember { PixelCutShape(3.dp) }
 
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Section),
         modifier = Modifier.fillMaxSize(),
     ) {
         // El resumen lo "dice" la mascota, como en el resto de la app

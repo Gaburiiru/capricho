@@ -213,15 +213,16 @@ class PredictCaprichoViewModel(
         val durability = state.durability ?: Durability.FLEETING
         val isInstallment = state.installments > 1
 
+        // El mensaje lo dice la mascota en su tele: hasta ~75 caracteres para que entre en sus 5 líneas
         val (verdict, message, summary) = when {
             impactPercent > 150.0 -> Triple(
                 RecommendationVerdict.HEAVY_CAPRICHO,
-                "¡LOCURA TOTAL! ¡Este gasto supera el 150% de tu sueldo mensual! ¡Tus finanzas van a volar por los aires!",
+                "¡LOCURA TOTAL! Supera el 150% de tu sueldo. ¡Tus finanzas explotan!",
                 "Peligro financiero extremo: el costo sobrepasa enormemente tu capacidad de pago mensual.",
             )
             impactPercent > 100.0 -> Triple(
                 RecommendationVerdict.HEAVY_CAPRICHO,
-                "¡PÁNICO! Este capricho supera el 100% de tu sueldo del mes. ¡Superás completamente tu presupuesto!",
+                "¡PÁNICO! Supera el 100% de tu sueldo del mes. Te pasás de tu presupuesto.",
                 "Alerta crítica: necesitarías más de un sueldo entero para cubrir este egreso.",
             )
             durability == Durability.HIGH && impactPercent <= 15.0 -> Triple(
@@ -231,22 +232,22 @@ class PredictCaprichoViewModel(
             )
             durability == Durability.FLEETING && (impactPercent > 10.0 || isInstallment) -> Triple(
                 RecommendationVerdict.HEAVY_CAPRICHO,
-                "¡Atención! Es algo efímero que te va a costar bastante o vas a seguir pagando cuando ya haya desaparecido.",
+                "¡Atención! Es algo fugaz: cuesta caro o lo seguís pagando cuando ya no está.",
                 "Cuidado: financiar o gastar una fracción alta de tu sueldo en algo fugaz suele generar arrepentimiento.",
             )
             durability == Durability.MEDIUM && impactPercent <= 20.0 -> Triple(
                 RecommendationVerdict.GREAT_CAPRICHO,
-                "¡Buen balance! Es un gusto razonable que vas a disfrutar un buen tiempo.",
+                "¡Buen balance! Un gusto razonable que vas a disfrutar un buen rato.",
                 "Capricho equilibrado: la utilidad justifica el costo en tu presupuesto.",
             )
             impactPercent > 25.0 -> Triple(
                 RecommendationVerdict.HEAVY_CAPRICHO,
-                "¡Ojo con este capricho! Representa más del 25% de tu sueldo mensual.",
+                "¡Ojo! Este capricho es más del 25% de tu sueldo mensual.",
                 "Impacto alto en tu presupuesto. Considerá postergarlo o juntar un fondo previo.",
             )
             else -> Triple(
                 RecommendationVerdict.MODERATE_RISK,
-                "Es un capricho manejable, pero estate atento a tus otros gastos del mes.",
+                "Es manejable, pero ojo con tus otros gastos del mes.",
                 "Impacto moderado: te recomendamos revisar tu margen de ahorro antes de confirmar.",
             )
         }

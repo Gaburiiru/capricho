@@ -36,7 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.caprichoapp.core.designsystem.CaprichoTheme
 
-/** [Regular] ocupa el ancho disponible (acciones principales); [Compact] se ajusta al texto (headers, filas). */
+/**
+ * [Regular] ocupa el ancho disponible (acciones principales, 48dp de alto: el mínimo cómodo para tocar);
+ * [Compact] se ajusta al texto (headers, filas).
+ */
 enum class PixelButtonSize { Regular, Compact }
 
 /** [Primary] acción principal, [Secondary] acción alternativa, [Danger] acción destructiva. */
@@ -116,7 +119,7 @@ fun PixelButton(
             Modifier
                 .offset { IntOffset(press.roundToPx(), press.roundToPx()) }
                 .then(if (compact) Modifier else Modifier.fillMaxWidth())
-                .heightIn(min = if (compact) 40.dp else 56.dp)
+                .heightIn(min = if (compact) 40.dp else 48.dp)
                 .clip(shape)
                 .background(palette.background, shape)
                 .then(if (palette.border != null) Modifier.border(2.dp, palette.border, shape) else Modifier)
@@ -131,7 +134,7 @@ fun PixelButton(
                         onClick()
                     },
                 )
-                .padding(horizontal = if (compact) 14.dp else 16.dp, vertical = if (compact) 6.dp else 8.dp),
+                .padding(horizontal = if (compact) 14.dp else 16.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(

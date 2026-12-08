@@ -1,5 +1,7 @@
 package com.example.caprichoapp.feature.goals
 
+import com.example.caprichoapp.core.designsystem.Spacing
+import com.example.caprichoapp.core.designsystem.components.MascotMessageState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -97,7 +101,7 @@ fun GoalsScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = Spacing.ScreenHorizontal, vertical = Spacing.ScreenVertical),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -125,7 +129,7 @@ fun GoalsScreen(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Spacing.HeaderToContent))
 
         when (val state = uiState) {
             is GoalsUiState.Loading -> {
@@ -167,7 +171,7 @@ fun GoalsScreen(
                     // si no hay ninguna en curso se muestran siempre.
                     val showAchieved = achievedExpanded || state.inProgress.isEmpty()
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Section),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(state.inProgress, key = { it.id }) { goal ->
@@ -252,41 +256,21 @@ fun GoalsScreen(
 
 @Composable
 private fun EmptyGoalsContent(onAddClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        TamagotchiCard(Modifier.fillMaxWidth(), showControls = false) { colors ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Mascot(
-                    mood = MascotMood.Thinking,
-                    modifier = Modifier.size(120.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                PixelTypewriterText(
-                    text = "Todavía no tenés metas guardadas.\n¡Creá una nueva o predecí un capricho para guardarlo!",
-                    style = CaprichoTheme.pixelText.lcd,
-                    color = colors.lcdInk,
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        PixelButton(
-            text = "Crear mi primera meta",
-            onClick = onAddClick,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    MascotMessageState(
+        mood = MascotMood.Thinking,
+        messages = listOf(
+            "Todavía no tenés metas guardadas.",
+            "Creá una nueva con el botón de abajo.",
+            "O predecí un capricho y guardalo como meta.",
+        ),
+        action = {
+            PixelButton(
+                text = "Crear mi primera meta",
+                onClick = onAddClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    )
 }
 
 /** Línea divisoria con el título de la sección de metas cumplidas; tocarla la despliega o la pliega. */
@@ -324,6 +308,7 @@ private fun AchievedSectionHeader(
 }
 
 /** Tarjeta de una meta: nombre, etiquetas, progreso y cuánto falta. Tocarla abre el detalle. [onEditClick] es null en las cumplidas. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GoalCard(
     goal: Goal,
@@ -360,7 +345,12 @@ private fun GoalCard(
                     color = colors.onSurface,
                     maxLines = 2,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow: si las etiquetas no entran en una línea (pantallas chicas), pasan a la
+                // siguiente en vez de cortarse
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     PixelTag(installmentsLabel(goal.installments))
                     PixelTag("Dura: ${goal.durability.shortLabel()}", color = colors.secondary)
                 }

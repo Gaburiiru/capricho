@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.auth
 
+import com.example.caprichoapp.core.designsystem.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +46,7 @@ fun LoginContent(
     onSkipClick: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Spacing.ScreenHorizontal, vertical = Spacing.ScreenVertical),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

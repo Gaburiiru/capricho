@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.caprichoapp.core.designsystem.CaprichoTheme
+import com.example.caprichoapp.core.designsystem.Spacing
 import com.example.caprichoapp.core.designsystem.components.LowSalaryConfirmDialog
 import com.example.caprichoapp.core.designsystem.mascot.Mascot
 import com.example.caprichoapp.core.designsystem.mascot.MascotMood
@@ -93,7 +94,7 @@ fun OnboardingContent(
             .fillMaxSize()
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = Spacing.ScreenHorizontal, vertical = Spacing.ScreenVertical),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
