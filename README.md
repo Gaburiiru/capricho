@@ -70,7 +70,7 @@ Este README empezó como el plan del proyecto y se fue actualizando a medida que
 - **Pantalla de sin conexión** con detección proactiva y recuperación automática.
 - Tema claro y oscuro con estética de bicho virtual de los 90, mascota pixel art con 11 estados de ánimo.
 - **Experiencia retro:** vibración corta y "blip" de 8 bits al tocar, sonidos de "salió bien" y de "borrado", transiciones a saltos, esqueletos de carga que parpadean y avatar pixel elegible en el perfil.
-- Suite de tests de dominio, ViewModels y utilidades (184 tests en 31 archivos).
+- Suite de tests de dominio, ViewModels y utilidades (185 tests en 31 archivos).
 
 ### 🟡 Hecho a medias
 - **Categorías:** se elige una al guardar un gasto y alimentan el gráfico, pero no hay pantalla para administrarlas ni un gráfico por período.
@@ -238,7 +238,8 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - [x] Tu parte de los gastos del grupo aparece en Gastos (filtro Todos / Personales / Compartidos)
 - [x] Las metas de tus grupos aparecen en Metas (filtro Todas / Personales / Compartidas)
 - [x] Salir del grupo; el grupo se borra cuando sale la última persona
-- [x] Filtro de período en los gastos del grupo, con una torta de quién pagó cuánto
+- [x] Filtro de período en los gastos del grupo; la tarjeta del saldo se desliza para ver una torta con la parte de cada uno
+- [x] Limpiar los gastos del grupo (quien lo creó): queda en cero con los mismos integrantes y metas, y la parte de cada uno sigue en sus gastos personales
 - [x] El grupo se actualiza solo (al cambiar de pestaña, al volver a la app y cada 15 segundos)
 - [x] Quien se suma entra también en el reparto de los gastos que ya estaban
 - [x] Reparto por porcentaje: por defecto partes iguales; quien creó el grupo puede asignar un porcentaje a cada persona (por ejemplo 70/30) y todos ven cuánto pone cada uno
@@ -502,7 +503,7 @@ shared/src/
 │           ├── goals/    strategy/
 │           ├── shared/                   # pestaña "Compartidos" y pantalla de cada grupo
 │           ├── profile/  offline/
-├── commonTest/                         # 184 tests (dominio, ViewModels, red, utilidades, design system)
+├── commonTest/                         # 185 tests (dominio, ViewModels, red, utilidades, design system)
 ├── androidMain/                        # PlatformBackHandler (Android)
 ├── iosMain/                            # MainViewController + PlatformBackHandler (iOS)
 └── androidHostTest/ · iosTest/         # Vacías
@@ -586,6 +587,7 @@ with check (auth.uid() = user_id);
 - Los montos se guardan en **centavos** (`bigint`) para que el reparto en partes iguales no pierda plata por redondeo.
 - Las políticas RLS usan una función `is_group_member` (security definer) para no caer en recursión: solo los miembros ven el grupo y cada uno borra solo lo que cargó.
 - Crear, unirse, ver una invitación y salir son funciones RPC, para validar todo del lado del servidor (código inexistente, grupo lleno, borrar el grupo al salir la última persona).
+- Limpiar el grupo (`0006_reset_group_expenses.sql`): los gastos no se borran, se marcan con `archived_at`. Dejan de contar en el grupo pero siguen en los gastos personales de cada uno. Solo quien creó el grupo puede hacerlo.
 - Porcentajes por integrante (`0005_group_member_shares.sql`): columna `share_percent` en `group_members` y la función `set_group_shares`, que solo puede usar quien creó el grupo y exige que sumen 100. Si alguien se suma o sale, vuelve a partes iguales. El reparto con porcentajes se calcula en la app, sin perder centavos.
 - Quien se suma a un grupo entra también en el reparto de los gastos que ya estaban (`0004_split_with_new_members.sql`). Los pagos para saldar no se tocan, y quien sale sigue en los gastos viejos para que su deuda no desaparezca.
 - Lo que se ve en Gastos y Metas personales se calcula al cargar la pantalla: no se copia nada a las tablas personales.

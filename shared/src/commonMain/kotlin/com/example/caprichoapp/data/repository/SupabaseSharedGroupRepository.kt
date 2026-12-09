@@ -82,6 +82,12 @@ class SupabaseSharedGroupRepository(
         Unit
     }
 
+    override suspend fun resetExpenses(groupId: String): Result<Unit> = runCatchingCancellable {
+        requireUserId()
+        supabase.postgrest.rpc("reset_group_expenses", buildJsonObject { put("p_group_id", groupId) })
+        Unit
+    }
+
     override suspend fun leaveGroup(groupId: String): Result<Unit> = runCatchingCancellable {
         requireUserId()
         supabase.postgrest.rpc("leave_shared_group", buildJsonObject { put("p_group_id", groupId) })
@@ -164,7 +170,7 @@ class SupabaseSharedGroupRepository(
         private val GROUP_COLUMNS = Columns.raw(
             "id,name,invite_code,created_by," +
                 "group_members(user_id,display_name,left_at,share_percent)," +
-                "shared_expenses(id,paid_by,title,amount,split_among,is_settlement,spent_at,created_at)," +
+                "shared_expenses(id,paid_by,title,amount,split_among,is_settlement,spent_at,created_at,archived_at)," +
                 "shared_goals(id,title,target_amount,created_by,created_at," +
                 "shared_goal_contributions(id,user_id,amount))",
         )

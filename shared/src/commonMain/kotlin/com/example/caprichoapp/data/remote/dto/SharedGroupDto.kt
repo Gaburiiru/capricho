@@ -40,6 +40,8 @@ data class SharedExpenseDto(
     @SerialName("is_settlement") val isSettlement: Boolean = false,
     @SerialName("spent_at") val spentAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    /** Fecha en que se limpió el grupo; null = el gasto sigue contando en el grupo. */
+    @SerialName("archived_at") val archivedAt: String? = null,
 )
 
 @Serializable

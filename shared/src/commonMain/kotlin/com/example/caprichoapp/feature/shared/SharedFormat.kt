@@ -24,7 +24,7 @@ internal fun Throwable.sharedMessage(fallback: String): String {
         "not_a_member" in raw -> "Alguien de esta cuenta ya no está en el grupo."
         "group_not_found" in raw -> "Este grupo ya no existe o saliste de él."
         "invalid_name" in raw -> "El nombre tiene que tener entre 1 y 40 letras."
-        "not_group_creator" in raw -> "Solo quien creó el grupo puede cambiar los porcentajes."
+        "not_group_creator" in raw -> "Solo quien creó el grupo puede hacer esto."
         "shares_must_sum_100" in raw -> "Los porcentajes tienen que sumar 100%."
         "shares_members_mismatch" in raw -> "Cambió la gente del grupo. Volvé a abrir los porcentajes."
         else -> fallback

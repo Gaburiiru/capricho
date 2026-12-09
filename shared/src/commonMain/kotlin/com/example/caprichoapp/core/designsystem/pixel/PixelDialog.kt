@@ -71,8 +71,9 @@ fun PixelDialog(
                 )
                 Column(
                     modifier = Modifier
+                        // Sin alto máximo fijo: crece hasta donde da la pantalla (ya acotada por las
+                        // barras y el teclado) y recién ahí scrollea el contenido
                         .fillMaxWidth()
-                        .heightIn(max = 640.dp)
                         .background(colors.surfaceContainerHigh, shape)
                         .border(3.dp, colors.outline, shape)
                         .padding(horizontal = 18.dp, vertical = 16.dp),

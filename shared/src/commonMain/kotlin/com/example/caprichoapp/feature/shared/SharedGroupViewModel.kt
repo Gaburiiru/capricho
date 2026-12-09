@@ -36,6 +36,9 @@ sealed interface SharedGroupDialog {
 
     /** Cómo se reparten los gastos (porcentajes); solo lo edita quien creó el grupo. */
     data object Shares : SharedGroupDialog
+
+    /** Confirmar la limpieza de los gastos del grupo; solo quien lo creó. */
+    data object Reset : SharedGroupDialog
 }
 
 class SharedGroupViewModel(
@@ -124,6 +127,11 @@ class SharedGroupViewModel(
 
     fun deleteGoal(goal: SharedGoal) {
         runAction("No se pudo borrar la meta", sound = Sfx.Delete) { repository.deleteGoal(goal.id) }
+    }
+
+    /** Limpia los gastos del grupo; quedan los integrantes y las metas. */
+    fun resetExpenses() {
+        runAction("No se pudo limpiar el grupo", sound = Sfx.Delete) { repository.resetExpenses(groupId) }
     }
 
     /** Guarda los porcentajes de cada integrante; null = partes iguales. */
