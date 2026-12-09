@@ -44,9 +44,11 @@ internal object RetroTransitions {
     var tabSwitch: Boolean = false
         private set
 
-    private const val SLIDE_MS = 280
+    // Rápido para que la app no se sienta lenta, pero a saltos (cada paso dura unos 30 ms, como un
+    // juego a pocos cuadros por segundo). Con 280 ms cada salto duraba ~47 ms y se sentía trabado.
+    private const val SLIDE_MS = 180
     private val slide = tween<IntOffset>(SLIDE_MS, easing = SteppedEasing(6))
-    private val slideFade = tween<Float>(SLIDE_MS, easing = SteppedEasing(4))
+    private val slideFade = tween<Float>(SLIDE_MS, easing = SteppedEasing(3))
 
     /** La pantalla que sale no la saca NavHost: queda hasta que [CrtTransition] termina de apagarla. */
     private val holdUntilDimmed: ExitTransition =
