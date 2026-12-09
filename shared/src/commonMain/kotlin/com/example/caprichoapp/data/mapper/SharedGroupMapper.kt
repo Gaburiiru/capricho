@@ -29,8 +29,10 @@ fun SharedGroupDto.toDomain(): SharedGroup = SharedGroup(
     inviteCode = inviteCode,
     members = members.map { it.toDomain() },
     expenses = expenses
+        .filter { it.archivedAt == null }
         .sortedWith(compareByDescending<SharedExpenseDto> { it.spentAt.orEmpty() }.thenByDescending { it.createdAt.orEmpty() })
         .map { it.toDomain() },
+    archivedExpenses = expenses.filter { it.archivedAt != null }.map { it.toDomain() },
     goals = goals.sortedBy { it.createdAt.orEmpty() }.map { it.toDomain() },
     createdBy = createdBy,
 )

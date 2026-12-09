@@ -71,8 +71,13 @@ data class SharedGroup(
     val members: List<GroupMember>,
     val expenses: List<SharedExpense>,
     val goals: List<SharedGoal>,
-    /** Quien creó el grupo: es quien puede asignar los porcentajes. */
+    /** Quien creó el grupo: es quien puede asignar los porcentajes y limpiar los gastos. */
     val createdBy: String? = null,
+    /**
+     * Gastos de antes de limpiar el grupo: ya no cuentan en el grupo ([expenses] son solo los que
+     * cuentan), pero la parte de cada uno sigue en sus gastos personales ([sharesOf]).
+     */
+    val archivedExpenses: List<SharedExpense> = emptyList(),
 ) {
     val activeMembers: List<GroupMember> get() = members.filter { it.isActive }
 
@@ -122,7 +127,7 @@ data class SharedGroup(
      * La parte que le toca a [userId] de cada gasto del grupo (no lo que pagó): es lo que suma a sus
      * gastos personales. Los pagos para saldar cuentas no cuentan: ya están en su parte.
      */
-    fun sharesOf(userId: String): List<MyShare> = expenses
+    fun sharesOf(userId: String): List<MyShare> = (expenses + archivedExpenses)
         .filter { !it.isSettlement && userId in it.splitAmong }
         .map { expense ->
             val share = shareOf(expense, userId)

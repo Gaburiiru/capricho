@@ -57,4 +57,15 @@ class SharedGroupSharesTest {
         assertEquals(11_000_00L, goals[0].myCents)
         assertEquals(0L, listOf(group).goalsFor("caro")[0].myCents)
     }
+
+    @Test
+    fun `al limpiar el grupo los gastos dejan de contar en el grupo pero siguen en mis gastos`() {
+        val cleaned = group.copy(expenses = emptyList(), archivedExpenses = group.expenses)
+        // En el grupo: nadie debe nada y no hay gastado
+        assertTrue(cleaned.balances.values.all { it == 0L })
+        assertTrue(cleaned.transfers.isEmpty())
+        assertEquals(0L, cleaned.totalSpentCents)
+        // En mis gastos personales sigue mi parte
+        assertEquals(listOf("e1", "e2"), cleaned.sharesOf("ana").map { it.expenseId })
+    }
 }

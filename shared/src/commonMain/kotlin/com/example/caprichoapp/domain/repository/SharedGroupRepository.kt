@@ -38,6 +38,12 @@ interface SharedGroupRepository {
      * Porcentaje de cada integrante activo (tienen que sumar 100). null = volver a partes iguales.
      * Solo lo puede hacer quien creó el grupo.
      */
+    /**
+     * Limpia el grupo: sus gastos dejan de contar (saldos, lista, gráfico) y quedan los integrantes y
+     * las metas. La parte de cada uno sigue en sus gastos personales. Solo quien creó el grupo.
+     */
+    suspend fun resetExpenses(groupId: String): Result<Unit> = Result.failure(UnsupportedOperationException())
+
     suspend fun setShares(groupId: String, percents: Map<String, Int>?): Result<Unit> =
         Result.failure(UnsupportedOperationException())
 }

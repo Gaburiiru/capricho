@@ -1,5 +1,11 @@
 package com.example.caprichoapp.feature.shared
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.delay
 import androidx.lifecycle.repeatOnLifecycle
@@ -267,6 +273,18 @@ fun SharedGroupScreen(
                     viewModel.open(SharedGroupDialog.Shares)
                 },
             )
+            // Limpiar: para grupos que se usan una y otra vez (la salida de pesca, el súper del mes)
+            if (group.isCreator(myUserId) && group.expenses.isNotEmpty()) {
+                SheetOption(
+                    icon = PixelIcon.Reset,
+                    title = "Limpiar gastos",
+                    detail = "Empieza de cero con los mismos integrantes y metas. Tu parte sigue en tus gastos.",
+                    onClick = {
+                        showOptions = false
+                        viewModel.open(SharedGroupDialog.Reset)
+                    },
+                )
+            }
             SheetOption(
                 icon = PixelIcon.Exit,
                 title = "Salir del grupo",
@@ -346,6 +364,26 @@ fun SharedGroupScreen(
             onSave = viewModel::saveShares,
             onDismiss = viewModel::dismissDialog,
         )
+        SharedGroupDialog.Reset -> {
+            // Si quedan deudas, se avisa: al limpiar dejan de figurar en el grupo
+            val pending = group.transfers.joinToString(", ") { t ->
+                "${if (t.fromUserId == myUserId) "vos le debés" else "${group.memberName(t.fromUserId)} le debe"} " +
+                    "${t.amountCents.centsText()} a ${if (t.toUserId == myUserId) "vos" else group.memberName(t.toUserId)}"
+            }
+            val count = group.expenses.count { !it.isSettlement }
+            val what = if (count == 1) "Se va el gasto" else "Se van los $count gastos"
+            PixelConfirmDialog(
+                title = "Limpiar gastos",
+                message = "$what de \"${group.name}\" y el grupo queda en cero, " +
+                    "con los mismos integrantes y metas. La parte de cada uno sigue en sus gastos personales." +
+                    if (pending.isNotEmpty()) "\n\nOjo: todavía hay cuentas sin saldar ($pending). Al limpiar dejan de figurar." else "",
+                confirmText = if (busy) "Limpiando..." else "Limpiar",
+                onConfirm = viewModel::resetExpenses,
+                onDismiss = viewModel::dismissDialog,
+                enabled = !busy,
+                error = dialogError,
+            )
+        }
         SharedGroupDialog.Leave -> {
             val balance = group.balanceOf(myUserId)
             val warning = when {
@@ -426,7 +464,14 @@ private fun GroupContent(
                 item(key = "period") {
                     PeriodBar(period = period, today = today, onShift = onShiftPeriod, onOpenFilters = onOpenPeriodSheet)
                 }
-                item(key = "period-spending") { PeriodSpendingCard(group = group, expenses = periodExpenses) }
+                item(key = "period-total") {
+                    val periodTotal = periodExpenses.filter { !it.isSettlement }.sumOf { it.amountCents }
+                    Text(
+                        text = "Gastado en el período: ${periodTotal.centsText()}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 item(key = "add-expense") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PixelButton(
@@ -521,16 +566,81 @@ private fun EmptyHint(text: String) {
     )
 }
 
-/** Tu saldo, lo gastado en total y el saldo de cada persona. */
+/**
+ * Resumen del grupo en una tarjeta con dos vistas que se pasan deslizando o con las flechas:
+ *  1. "Tu saldo": cuánto debés o te deben y el saldo de cada persona.
+ *  2. "En qué se va": una torta con la parte de cada persona del total gastado y cuánto pagó.
+ * Así la torta no repite la información en otra tarjeta.
+ */
 @Composable
 private fun SummaryCard(group: SharedGroup, myUserId: String) {
     val colors = MaterialTheme.colorScheme
+    val pagerState = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    val titles = listOf("TU SALDO", "EN QUÉ SE VA")
+
     Column(cardModifier(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "TU SALDO",
-            style = CaprichoTheme.pixelText.tag.copy(fontSize = 11.sp),
-            color = colors.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = titles[pagerState.currentPage],
+                style = CaprichoTheme.pixelText.tag.copy(fontSize = 11.sp),
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            PixelIconButton(
+                icon = PixelIcon.ArrowLeft,
+                contentDescription = "Ver tu saldo",
+                onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+                buttonSize = 34.dp,
+                enabled = pagerState.currentPage > 0,
+            )
+            Spacer(Modifier.width(6.dp))
+            PixelIconButton(
+                icon = PixelIcon.ArrowRight,
+                contentDescription = "Ver en qué se va",
+                onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+                buttonSize = 34.dp,
+                enabled = pagerState.currentPage < 1,
+            )
+        }
+
+        // Las dos vistas miden lo mismo: se dibujan invisibles una encima de la otra para que la caja
+        // tome el alto de la más alta, y el carrusel ocupa esa caja. Así lo de abajo no salta al deslizar.
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.alpha(0f).clearAndSetSemantics { }) { BalancePage(group, myUserId) }
+            Box(Modifier.alpha(0f).clearAndSetSemantics { }) { SplitChartPage(group, myUserId) }
+            HorizontalPager(
+                state = pagerState,
+                verticalAlignment = Alignment.Top,
+                pageSpacing = 16.dp,
+                modifier = Modifier.matchParentSize(),
+            ) { page ->
+                if (page == 0) BalancePage(group, myUserId) else SplitChartPage(group, myUserId)
+            }
+        }
+
+        // Puntitos de página, cuadrados como todo lo pixel
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            repeat(2) { index ->
+                Box(
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(width = if (index == pagerState.currentPage) 16.dp else 8.dp, height = 8.dp)
+                        .background(if (index == pagerState.currentPage) colors.primary else colors.outlineVariant),
+                )
+            }
+        }
+    }
+}
+
+/** Vista 1: tu saldo y el saldo de cada persona, con el porcentaje que pone cada una. */
+@Composable
+private fun BalancePage(group: SharedGroup, myUserId: String) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val (text, color) = balanceTextAndColor(group.balanceOf(myUserId))
         Text(
             text = text,
@@ -542,17 +652,6 @@ private fun SummaryCard(group: SharedGroup, myUserId: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
         )
-        if (group.activeMembers.size > 1) {
-            Text(
-                text = if (group.customShares != null) {
-                    "Los gastos se reparten con los porcentajes que eligió quien creó el grupo."
-                } else {
-                    "Los gastos se reparten en partes iguales, también con quienes se suman después."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-        }
         if (group.activeMembers.size > 1) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(colors.outlineVariant))
             group.activeMembers.forEach { member ->
@@ -588,6 +687,92 @@ private fun SummaryCard(group: SharedGroup, myUserId: String) {
                             else -> colors.onSurfaceVariant
                         },
                     )
+                }
+            }
+        }
+    }
+}
+
+/** Colores para las personas en el gráfico del grupo. */
+private val MemberColors = listOf(
+    Color(0xFFC8F25F), Color(0xFF5CC8F2), Color(0xFFFBBF24), Color(0xFFA78BFA), Color(0xFF2DD4BF), Color(0xFFFB923C),
+)
+
+/**
+ * Vista 2: de todo lo gastado, cuánto le toca a cada persona (según partes iguales o los porcentajes)
+ * y cuánto pagó. Los pagos para saldar no cuentan: no son gastos.
+ */
+@Composable
+private fun SplitChartPage(group: SharedGroup, myUserId: String) {
+    val colors = MaterialTheme.colorScheme
+    val spending = group.expenses.filter { !it.isSettlement }
+    val total = spending.sumOf { it.amountCents }
+    // Personas activas y quien haya salido pero tenga parte en algún gasto
+    val people = (group.activeMembers.map { it.userId } + spending.flatMap { it.splitAmong }).distinct()
+    val parts = people.associateWith { userId -> spending.sumOf { group.shareOf(it, userId) } }
+        .filterValues { it > 0 }
+        .entries.sortedByDescending { it.value }
+    val paid = spending.groupBy { it.paidBy }.mapValues { (_, list) -> list.sumOf { it.amountCents } }
+    val emptyColor = colors.outlineVariant
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = if (group.customShares != null) {
+                "Con los porcentajes que eligió quien creó el grupo."
+            } else {
+                "En partes iguales, también con quienes se suman después."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+        if (total <= 0L) {
+            Text(
+                text = "Todavía no hay gastos para repartir.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Canvas(Modifier.size(88.dp)) {
+                var start = -90f
+                parts.forEachIndexed { index, (_, cents) ->
+                    val sweep = (cents.toDouble() / total * 360.0).toFloat()
+                    drawArc(MemberColors[index % MemberColors.size], start, sweep, useCenter = true)
+                    start += sweep
+                }
+                if (parts.isEmpty()) drawArc(emptyColor, -90f, 360f, useCenter = true)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                parts.forEachIndexed { index, (userId, cents) ->
+                    val percent = (cents * 100.0 / total).let { kotlin.math.round(it).toInt() }
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(MemberColors[index % MemberColors.size]))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (userId == myUserId) "Vos" else group.memberName(userId),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "$percent%",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.secondary,
+                            )
+                        }
+                        Text(
+                            text = "Le toca ${cents.centsText()} · pagó ${(paid[userId] ?: 0L).centsText()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -664,78 +849,6 @@ private fun InviteCard(code: String, highlighted: Boolean, onShare: () -> Unit) 
             showArrow = false,
             modifier = if (highlighted) Modifier.fillMaxWidth() else Modifier,
         )
-    }
-}
-
-/** Colores para las personas en el gráfico del grupo. */
-private val MemberColors = listOf(
-    Color(0xFFC8F25F), Color(0xFF5CC8F2), Color(0xFFFBBF24), Color(0xFFA78BFA), Color(0xFF2DD4BF), Color(0xFFFB923C),
-)
-
-/**
- * Cuánto se gastó en el período y quién lo pagó, con una torta por persona.
- * Los pagos para saldar no cuentan: no son gastos.
- */
-@Composable
-private fun PeriodSpendingCard(group: SharedGroup, expenses: List<SharedExpense>) {
-    val colors = MaterialTheme.colorScheme
-    val spending = expenses.filter { !it.isSettlement }
-    val total = spending.sumOf { it.amountCents }
-    val byPayer = spending.groupBy { it.paidBy }
-        .mapValues { (_, list) -> list.sumOf { it.amountCents } }
-        .entries.sortedByDescending { it.value }
-    val emptyColor = colors.outlineVariant
-
-    Column(cardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "GASTADO EN EL PERÍODO",
-            style = CaprichoTheme.pixelText.tag.copy(fontSize = 11.sp),
-            color = colors.onSurfaceVariant,
-        )
-        Text(
-            text = total.centsText(),
-            style = CaprichoTheme.pixelText.title.copy(fontSize = 20.sp, lineHeight = 26.sp),
-            color = colors.onSurface,
-        )
-        if (byPayer.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Canvas(Modifier.size(88.dp)) {
-                    var start = -90f
-                    byPayer.forEachIndexed { index, (_, cents) ->
-                        val sweep = (cents.toDouble() / total * 360.0).toFloat()
-                        drawArc(MemberColors[index % MemberColors.size], start, sweep, useCenter = true)
-                        start += sweep
-                    }
-                    if (total <= 0L) drawArc(emptyColor, -90f, 360f, useCenter = true)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "QUIÉN PAGÓ",
-                        style = CaprichoTheme.pixelText.tag.copy(fontSize = 10.sp),
-                        color = colors.onSurfaceVariant,
-                    )
-                    byPayer.forEachIndexed { index, (userId, cents) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(10.dp).background(MemberColors[index % MemberColors.size]))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = group.memberName(userId),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = cents.centsText(),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
