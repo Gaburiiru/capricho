@@ -62,14 +62,16 @@ Este README empezó como el plan del proyecto y se fue actualizando a medida que
 - Flujo "Predecir mi capricho" completo, con diagnóstico de impacto sobre el sueldo y sobre cada meta activa.
 - Guardar el capricho como **gasto** (solo si es al contado) o como **meta**.
 - **Gastos:** alta, edición y baja; resumen contra el sueldo, barra de presupuesto y gráfico de torta por categoría en el detalle.
+- **Filtro de período en Gastos:** flechas para ir al período anterior o siguiente y una hoja con Día, Semana, Mes, Año o un rango elegido en un calendario pixel. Sin filtro se compara contra el sueldo; con filtro se muestra solo lo gastado en ese período.
+- **Gastos compartidos (grupos):** crear un grupo, invitar con link o código, cargar gastos que se reparten en partes iguales, ver quién le debe a quién y saldar, y metas de ahorro grupales con aportes. Tu parte de cada gasto aparece en Gastos y las metas del grupo en Metas, sin copiar datos.
 - **Metas:** alta, edición, baja, "anotar ahorro" y sección de metas cumplidas.
 - **Estrategia de ahorro con IA** (vía Edge Function de Supabase) a partir de una meta.
 - **Pantalla de sin conexión** con detección proactiva y recuperación automática.
 - Tema claro y oscuro con estética de bicho virtual de los 90, mascota pixel art con 11 estados de ánimo.
-- Suite de tests de dominio, ViewModels y utilidades (149 tests en 25 archivos).
+- **Experiencia retro:** vibración corta y "blip" de 8 bits al tocar, sonidos de "salió bien" y de "borrado", transiciones a saltos, esqueletos de carga que parpadean y avatar pixel elegible en el perfil.
+- Suite de tests de dominio, ViewModels y utilidades (171 tests en 29 archivos).
 
 ### 🟡 Hecho a medias
-- **Filtro de período (Día / Mes / Año):** los botones están en la pantalla de Gastos pero **todavía no filtran** ni la lista ni el gráfico. Además, el boceto pedía semanal y quedó "Día".
 - **Categorías:** se elige una al guardar un gasto y alimentan el gráfico, pero no hay pantalla para administrarlas ni un gráfico por período.
 - **Paso "¿Afecta este mes o el que viene?":** se pregunta y se guarda en el estado, pero **no entra en ningún cálculo** (ver [deuda técnica](#-deuda-técnica-y-a-definir)).
 - **Semáforo por durabilidad:** existe `DurabilityPolicy` con sus tests, pero el diagnóstico real usa reglas propias dentro del ViewModel. Hoy conviven dos criterios.
@@ -81,7 +83,7 @@ Este README empezó como el plan del proyecto y se fue actualizando a medida que
 - **"Otra cantidad de cuotas".** Las opciones son 1, 3, 6, 12, 18 y 24 (se descartó el 9 y no hay campo libre).
 - **Atraso en meses de una meta** (`delayInMonths`): la función existe y está testeada, pero no se muestra en ninguna pantalla.
 - **Cuotas guardadas como gasto.** Por decisión de diseño, solo el contado se guarda como gasto; las cuotas solo pueden terminar como meta.
-- **Funcionalidades futuras** (gastos compartidos, modo offline real, etc.): quedan como ideas.
+- **Funcionalidades futuras** (modo offline real, multi-moneda, etc.): quedan como ideas.
 - **Verificación en iOS.** Se desarrolló y probó en Android; no hubo acceso a macOS.
 
 
@@ -139,7 +141,7 @@ El diseño empezó en papel digital. Los bocetos originales viven en [`docs/`](d
 | Home del core secundario: saludo, total, torta y lista de movimientos | 🔀 El saludo está en el Home; torta y lista quedaron en la pestaña **Gastos** |
 | Historial de gastos | ✅ Pestaña **Gastos** |
 | Pantalla de **gasto mensual** y **gasto hormiga** | ❌ No se hizo |
-| Funcionalidad futura: gastos compartidos, sección con amigos tipo red social | 🔮 Fuera de alcance, sin cambios |
+| Funcionalidad futura: gastos compartidos, sección con amigos tipo red social | ✅ Gastos compartidos en grupos (pestaña **Compartidos**). La parte "red social" queda afuera |
 | *(no estaba)* paso "¿Este mes o el que viene?" | ➕ Agregado durante el desarrollo; hoy es solo informativo |
 | *(no estaba)* pestaña de Metas con ahorro acumulado | ➕ Agregada |
 | *(no estaba)* Perfil, onboarding, cuenta con correo, pantalla offline | ➕ Agregados |
@@ -157,13 +159,20 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - **Dos temas con nombre propio.**
   - *Tamagotchi de noche* (oscuro): negro verdoso de fósforo (`#0E1610`), lima brillante (`#C8F560`) y rosa plástico (`#FF9DB5`). Parece un CRT.
   - *Tamagotchi de día* (claro): papel crema-lima (`#F1F5DF`), tinta verde (`#3A7000`) y rosa plástico (`#B3365A`). La profundidad viene de la tinta: bordes y sombras duras marcadas.
-- **Tipografía en dos capas.** **Silkscreen** (pixel) para títulos, botones, números grandes y etiquetas cortas; **Nunito** para todo lo que se lee de corrido. El estilo retro vive en los detalles y la lectura sigue siendo cómoda.
+- **Tipografía en dos capas, las dos pixel.** **Silkscreen** para títulos, botones, números grandes y etiquetas cortas; **Departure Mono** para todo lo que se lee de corrido. Departure Mono también es pixel pero está dibujada para leerse en tamaños chicos, así toda la app mantiene la onda retro sin costar leerla.
 - **Componentes pixel propios:** botones, diálogos, campos, pills, teclado numérico y barra inferior con esquinas escalonadas (`PixelCutShape`) y sombras duras, sin sombras suaves.
-- **Íconos dibujados en código.** No se usa `material-icons`: los íconos de la barra (Inicio, Gastos, Metas, Perfil) se dibujan con `Canvas`.
+- **Íconos dibujados en código.** No se usa `material-icons`: los íconos de la barra (Inicio, Gastos, Metas, Compartidos, Perfil) y los de las acciones (compartir, salir, filtros, sonido...) se dibujan con `Canvas`. Se prefieren íconos a textos: por ejemplo, lo que es de un grupo se marca con el ícono de grupo en rosa.
 - **Mascota "Capi" en pixel art.** Sprites definidos como grillas de texto, dibujados con `Canvas` y animados con `Animatable` / `InfiniteTransition`. Tiene 11 estados: `Idle`, `Talking`, `Thinking`, `Happy`, `Worried`, `Sad`, `Panicked`, `Crazy`, `Celebrating`, `Sleeping` y `Searching`.
 - **El Home es el bicho.** Pantalla LCD con indicador de canal (como un televisor chico): se puede cambiar entre los estados de ánimo de Capi, apagar y prender el dispositivo, y Capi habla con efecto de tipeo.
 - **El veredicto tiene cara.** El diagnóstico del capricho no es solo un número: Capi lo comunica con su ánimo y un mensaje.
-- **Cero assets externos de diseño:** sin GIFs, Lottie ni imágenes. Todo el arte es código, se adapta a ambos temas y se ve igual en Android e iOS.
+- **Se siente retro, no solo se ve.**
+  - Al tocar un botón hay una vibración muy corta y un "blip" de 8 bits.
+  - Guardar algo nuevo suena a "juntaste una moneda" (Do-Mi-Sol-Do) y borrar, a dos notas que bajan.
+  - Los sonidos se generan en código (onda cuadrada), no suenan con el teléfono en silencio y se apagan desde Perfil.
+  - Las animaciones avanzan a saltos (`SteppedEasing`), como un juego con pocos cuadros por segundo. Entre pestañas la pantalla baja y sube el brillo como un monitor viejo; al entrar a una pantalla, la nueva entra desde el costado en 6 saltos.
+  - Mientras carga, en vez de una ruedita aparecen tarjetas grises con la forma de la pantalla que parpadean como un cursor viejo.
+- **Avatar propio en el perfil:** 6 personajes pixel y 6 colores, con las mismas líneas de monitor que la tele de Capi. Así Capi no se repite en todas las pantallas.
+- **Cero assets externos de diseño:** sin GIFs, Lottie, imágenes ni archivos de audio. Todo el arte y el sonido es código, se adapta a ambos temas y se ve igual en Android e iOS.
 
 > Los íconos y sprites tienen tests que verifican que todos los frames tengan las mismas dimensiones.
 
@@ -195,7 +204,7 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - [ ] ~~Login con Google~~ → **no implementado** (ver [limitaciones](#-sesión-login-y-limitaciones-conocidas))
 - [x] Onboarding (nombre, apodo opcional, sueldo) persistido en Supabase, con confirmación si el sueldo parece demasiado bajo
 - [x] Home con bicho virtual: pantalla LCD, mascota animada que habla y reacciona al toque
-- [x] Barra de navegación inferior con íconos pixel art: Inicio, Gastos, Metas y Perfil
+- [x] Barra de navegación inferior con íconos pixel art: Inicio, Gastos, Metas, Compartidos y Perfil
 - [x] **Pantalla de sin conexión** con recuperación automática
 - [x] Ingreso de monto con teclado numérico propio (hasta 8 dígitos)
 - [x] Contado / cuotas con pills (1, 3, 6, 12, 18, 24)
@@ -211,11 +220,21 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - [x] **Gastos:** alta, edición, baja, resumen contra el sueldo y barra de presupuesto
 - [x] Gráfico de torta por categoría (en el detalle del resumen)
 - [x] Elegir categoría al guardar un gasto
-- [ ] Filtro de período funcional (los botones Día / Mes / Año existen pero **no filtran**)
+- [x] Filtro de período: Día, Semana, Mes, Año o rango de fechas en un calendario pixel
 - [ ] Marca de **gasto hormiga** vs. **gasto mensual**
 - [ ] Administrar categorías propias
 - [x] **Metas:** alta, edición, baja, "anotar ahorro", sección de cumplidas
-- [x] **Perfil:** edición de nombre, apodo y sueldo; cerrar sesión
+- [x] **Perfil:** edición de nombre, apodo y sueldo; avatar pixel; interruptor de sonido; cerrar sesión
+
+### Gastos compartidos
+- [x] Crear un grupo o unirse con un código de 6 caracteres
+- [x] Invitar con un link que abre la app (con el código de respaldo si no la tiene)
+- [x] Gastos del grupo repartidos en partes iguales, con saldo por persona y "quién le debe a quién"
+- [x] Saldar una deuda (queda anotado como un pago)
+- [x] Metas de ahorro grupales con aportes de cada persona
+- [x] Tu parte de los gastos del grupo aparece en Gastos (filtro Todos / Personales / Compartidos)
+- [x] Las metas de tus grupos aparecen en Metas (filtro Todas / Personales / Compartidas)
+- [x] Salir del grupo; el grupo se borra cuando sale la última persona
 
 ---
 
@@ -383,7 +402,9 @@ flowchart TD
 | IA | Edge Function de Supabase que consulta al modelo (Gemini) |
 | Gráficos | Torta y barra propias con `Canvas` de Compose |
 | Mascota / animación | Sprites pixel art en grillas de texto con `Canvas`, `Animatable` e `InfiniteTransition` |
-| Estética | Fuentes **Silkscreen** y **Nunito**, esquinas escalonadas, sombras duras, íconos dibujados a mano |
+| Estética | Fuentes **Silkscreen** y **Departure Mono**, esquinas escalonadas, sombras duras, íconos dibujados a mano |
+| Sonido y vibración | Efectos de 8 bits generados en código y reproducidos con `SoundPool` (Android) / sonidos del sistema (iOS) |
+| Preferencias locales | `multiplatform-settings` (avatar y sonido) |
 | Tests | `kotlin.test`, `kotlinx-coroutines-test`, fakes manuales |
 | CI | GitHub Actions |
 
@@ -441,7 +462,7 @@ flowchart TB
 ```
 shared/src/
 ├── commonMain/
-│   ├── composeResources/font/          # Nunito y Silkscreen
+│   ├── composeResources/font/          # Silkscreen y Departure Mono
 │   └── kotlin/com/example/caprichoapp/
 │       ├── App.kt                      # Raíz de Compose + Koin
 │       ├── core/
@@ -452,6 +473,9 @@ shared/src/
 │       │   ├── di/                     # Módulo Koin
 │       │   ├── navigation/             # Rutas tipadas, NavHost, pestañas
 │       │   ├── network/                # ConnectivityMonitor, ReconnectEffect
+│       │   ├── invite/                 # Links de invitación a grupos
+│       │   ├── platform/               # Compartir texto, vibración y sonidos (expect/actual)
+│       │   ├── prefs/                  # Preferencias del teléfono (avatar, sonido)
 │       │   └── util/                   # Formato de montos, teclado numérico, fecha
 │       ├── domain/
 │       │   ├── model/                  # Profile, Expense, Goal, Category, Durability, ...
@@ -467,8 +491,9 @@ shared/src/
 │           ├── home/     predict/        # predict = flujo "Capricho" (core principal)
 │           ├── history/                  # pestaña "Gastos"
 │           ├── goals/    strategy/
+│           ├── shared/                   # pestaña "Compartidos" y pantalla de cada grupo
 │           ├── profile/  offline/
-├── commonTest/                         # 149 tests (dominio, ViewModels, red, utilidades, design system)
+├── commonTest/                         # 171 tests (dominio, ViewModels, red, utilidades, design system)
 ├── androidMain/                        # PlatformBackHandler (Android)
 ├── iosMain/                            # MainViewController + PlatformBackHandler (iOS)
 └── androidHostTest/ · iosTest/         # Vacías
@@ -539,7 +564,20 @@ with check (auth.uid() = user_id);
 > **Notas de estado:**
 > - `kind` existe en el modelo pero la app siempre guarda `ONE_OFF`: es la base para el gasto hormiga y el mensual, que **no se implementó**.
 > - `status = ARCHIVED` está modelado, pero la interfaz hoy no permite archivar metas.
-> - 🔮 `user_id` está presente en todas las tablas y el esquema permite sumar luego `shared_groups` + `group_members` sin migraciones destructivas.
+
+**Gastos compartidos** (`supabase/migrations/0003_shared_groups.sql`):
+
+| Tabla | Qué guarda |
+|---|---|
+| `shared_groups` | Nombre del grupo y su código de invitación único |
+| `group_members` | Quién está en cada grupo, con el nombre que se muestra y la fecha en que salió |
+| `shared_expenses` | Gastos del grupo: quién pagó, monto, entre quiénes se reparte (`split_among`) y si es un pago para saldar |
+| `shared_goals` / `shared_goal_contributions` | Metas del grupo y el aporte de cada persona |
+
+- Los montos se guardan en **centavos** (`bigint`) para que el reparto en partes iguales no pierda plata por redondeo.
+- Las políticas RLS usan una función `is_group_member` (security definer) para no caer en recursión: solo los miembros ven el grupo y cada uno borra solo lo que cargó.
+- Crear, unirse, ver una invitación y salir son funciones RPC, para validar todo del lado del servidor (código inexistente, grupo lleno, borrar el grupo al salir la última persona).
+- Lo que se ve en Gastos y Metas personales se calcula al cargar la pantalla: no se copia nada a las tablas personales.
 
 
 ---
@@ -699,7 +737,7 @@ Fecha límite de entrega: **8 de octubre de 2026, 23:59**. El plan original iba 
 
 ### Fase 3 · Core principal
 - [x] Home con mascota animada
-- [x] Barra inferior con Gastos, Metas, Inicio y Perfil
+- [x] Barra inferior con Inicio, Gastos, Metas, Compartidos y Perfil
 - [x] Ingreso de monto con teclado numérico
 - [x] Contado / cuotas con pills *(sin "otra")*
 - [x] Durabilidad
@@ -710,20 +748,22 @@ Fecha límite de entrega: **8 de octubre de 2026, 23:59**. El plan original iba 
 
 ### Fase 4 · Core secundario
 - [x] Gráfico de torta por categoría
-- [ ] Filtros por período *(UI presente, **sin efecto**)*
+- [x] Filtros por período (día, semana, mes, año y rango)
 - [x] Historial de gastos (alta, edición y baja)
 - [ ] Gasto hormiga vs. mensual
 - [x] Categorías al guardar un gasto
 - [x] Edición de perfil
 - [x] ➕ Metas con ahorro acumulado, edición y cumplidas
+- [x] ➕ Gastos compartidos en grupos (estaba como funcionalidad futura)
 
 ### Fase 5 · Pulido y entrega
 - [x] Auditoría de crashes, estados vacíos y errores de red
 - [x] Pantalla de sin conexión con recuperación automática
 - [x] Transiciones y animaciones de la mascota
 - [x] Capturas, diagramas
+- [x] ➕ Tipografía pixel legible, sonidos, vibración, transiciones retro y esqueletos de carga
 
-> **Regla de oro del tiempo:** si algo del core secundario no llega, se recorta *funcionalidad*, nunca *estabilidad*. Eso fue lo que pasó: el filtro de período y el gasto hormiga se quedaron afuera para llegar con una app que no crashea.
+> **Regla de oro del tiempo:** si algo del core secundario no llega, se recorta *funcionalidad*, nunca *estabilidad*. Eso fue lo que pasó con el gasto hormiga, que se quedó afuera para llegar con una app que no crashea. El filtro de período también había quedado afuera en la primera entrega y se completó después.
 
 ---
 
@@ -735,7 +775,6 @@ Cosas que sé que están así y que no quise esconder:
 |---|---|---|
 | **Dos criterios de "semáforo"** | `DurabilityPolicy` (con tests) y las reglas inline de `PredictCaprichoViewModel`, con umbrales distintos. | Elegir uno, moverlo al dominio como función pura y testear el veredicto completo. |
 | **Paso "este mes / el que viene"** | Se pregunta pero no afecta ningún cálculo. Es un paso que le pide un dato al usuario sin devolverle nada. | Usarlo (por ejemplo, impacto en el presupuesto del mes correcto) o quitarlo del flujo. |
-| **Filtro Día / Mes / Año** | El estado se guarda pero no se aplica a la lista ni al gráfico. El boceto pedía semanal. | Aplicarlo y decidir entre Día y Semana. |
 | **`kind` del gasto** | Siempre `ONE_OFF`. | Selector en el alta de gasto y un resumen "mensual vs. hormiga". |
 | **Sin capa de casos de uso** | Los ViewModels llaman a repositorios y al calculador directamente. La lógica del diagnóstico quedó en el ViewModel. | Extraer casos de uso para el diagnóstico y el guardado. |
 | **Sueldo por defecto** | Si el perfil no cargó, el diagnóstico usa un sueldo de 500.000 como valor de respaldo. Puede mostrar un porcentaje engañoso. | Bloquear el diagnóstico hasta tener el sueldo real, o avisar. |
@@ -743,7 +782,9 @@ Cosas que sé que están así y que no quise esconder:
 | **Categorías de respaldo duplicadas** | La lista por defecto (Vivienda, Comida, Transporte, Salud, Ropa, Juegos, Otros) está repetida en la UI de Gastos y de Capricho. | Centralizarla. |
 | **Estrategia sin respaldo** | Si falla la IA, no hay nada que mostrar. | Consejos genéricos locales, como se planeó. |
 | **Texto de Home** | El nombre de la mascota (`Capi`) vive como constante local de una pantalla, no del design system. | Moverlo. |
-| **iOS** | Sin compilar ni probar. | Probar en macOS. |
+| **Avatar y sonido solo en el teléfono** | Se guardan con `multiplatform-settings`, no en Supabase: si cambiás de teléfono se pierden y los demás del grupo no ven tu avatar. | Guardarlos en `profiles` con una migración. |
+| **Grupos con dos personas reales** | Se probó con dos cuentas, pero no con muchos miembros ni con conexión inestable. | Tests de repositorio contra una base de prueba. |
+| **iOS** | Sin compilar ni probar (incluye compartir el link de invitación, abrir `capricho://`, vibración y sonidos). | Probar en macOS. |
 
 ---
 
@@ -751,8 +792,9 @@ Cosas que sé que están así y que no quise esconder:
 
 Fuera del alcance del challenge, pero **contempladas en el diseño de datos**:
 
-- **Gastos compartidos / sección con amigos "tipo red social"** (ya estaba en el boceto como *funcionalidad futura*): invitar a otro usuario para registrar gastos en conjunto (pareja, viaje, departamento). Requeriría `shared_groups`, `group_members` y políticas RLS por grupo.
-- **Cerrar lo que quedó a medias:** gasto hormiga/mensual, filtro de período, login con Google, "otra" cantidad de cuotas, atraso en meses de una meta.
+- **Cargar un gasto escaneando el QR de ARCA del ticket:** el QR trae la fecha, el total y el CUIT del comercio; el usuario completa el nombre.
+- **Gastos compartidos con reparto desigual** (por porcentaje o por monto) y una parte "tipo red social" con amigos.
+- **Cerrar lo que quedó a medias:** gasto hormiga/mensual, login con Google, "otra" cantidad de cuotas, atraso en meses de una meta.
 - **Vincular la cuenta anónima a un correo** para no perder datos.
 - **Estrategias de ahorro avanzadas:** simulaciones ("¿y si recorto transporte un 15 %?"), metas con fecha objetivo, recordatorios.
 - **Gastos recurrentes automáticos** y alertas de suscripciones olvidadas.
@@ -780,14 +822,17 @@ Fuera del alcance del challenge, pero **contempladas en el diseño de datos**:
 | Correo y contraseña | Google nativo | Evita configurar credenciales de Google Cloud y funciona igual en ambas plataformas. Costo: más fricción de registro |
 | "Saltar sesión" con sesión anónima | Modo invitado sin sesión | Mantiene RLS y el mismo flujo de datos, y le permite a quien evalúe probar sin registrarse. Costo: los datos se pierden al desinstalar o cerrar sesión |
 | Pixel art dibujado en código | Imágenes, GIFs, Lottie o `material-icons` | Cero archivos de diseño, se adapta a ambos temas, se ve igual en Android e iOS y se puede testear |
-| Silkscreen solo en detalles | Usarla en toda la app | Mantiene la lectura cómoda con Nunito y deja el estilo retro para el bicho, botones y etiquetas |
+| Silkscreen para títulos y Departure Mono para leer | Silkscreen en toda la app, o una fuente moderna (Nunito) para los textos | Silkscreen no se lee en tamaños chicos y Nunito no acompañaba la onda retro; Departure Mono es pixel y se lee bien chica |
+| El sueldo es un monto de referencia | Sueldo acumulable mes a mes, como una billetera | La app ayuda a decidir y a ahorrar, no lleva un saldo; por eso el sueldo solo se compara contra el mes en curso |
+| Grupos con reparto en partes iguales y saldos calculados | Guardar deudas como datos | Los saldos se recalculan siempre desde los gastos, así nunca quedan desincronizados |
+| Sonidos generados en código | Archivos de audio | Cero assets, y se pueden ajustar (tono, duración) sin herramientas externas |
 | Estética Tamagotchi definida con el producto andando | Cerrar el diseño visual antes de programar | El boceto fijó el flujo; la identidad visual salió de probar la app y ver qué le daba personalidad |
 | Pantalla offline superpuesta, detectada por fallo + verificación | Navegar a una ruta "offline" o usar la API de conectividad de cada plataforma (`expect/actual`) | Superponer conserva el estado y el back stack; verificar con un pedido evita depender de código por plataforma |
 | El estado de sesión decide la navegación | Que cada pantalla decida a dónde ir | Evita rutas inconsistentes al vencer o cerrar la sesión |
 
 ---
 
-**Fuentes:** Nunito y Silkscreen, ambas bajo la [SIL Open Font License](https://openfontlicense.org).
+**Fuentes:** Silkscreen y [Departure Mono](https://departuremono.com) (Helena Zhang), ambas bajo la [SIL Open Font License](https://openfontlicense.org).
 
 ---
 

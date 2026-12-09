@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.caprichoapp.core.designsystem.pixel.PixelBottomBar
+import com.example.caprichoapp.core.invite.InviteInbox
 import com.example.caprichoapp.core.network.ConnectivityMonitor
 import com.example.caprichoapp.feature.auth.AccountScreen
 import com.example.caprichoapp.feature.auth.LoginScreen
@@ -35,6 +36,8 @@ import com.example.caprichoapp.feature.offline.OfflineScreen
 import com.example.caprichoapp.feature.onboarding.OnboardingScreen
 import com.example.caprichoapp.feature.predict.PredictCaprichoScreen
 import com.example.caprichoapp.feature.profile.ProfileScreen
+import com.example.caprichoapp.feature.shared.SharedGroupScreen
+import com.example.caprichoapp.feature.shared.SharedGroupsScreen
 import com.example.caprichoapp.feature.splash.SplashScreen
 import com.example.caprichoapp.feature.strategy.StrategyScreen
 import org.koin.compose.koinInject
@@ -92,6 +95,20 @@ fun AppNavHost(
 
     val profile = (sessionState as? SessionState.Ready)?.profile
 
+    // Invitación a un grupo que llegó por link: apenas haya sesión con perfil se abre Compartidos,
+    // que la muestra (si llegó antes del login, espera acá hasta que termine).
+    val pendingInvite by InviteInbox.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingInvite, sessionState, backStackEntry) {
+        val dest = backStackEntry?.destination ?: return@LaunchedEffect
+        val inAuthFlow = dest.hasRoute<SplashRoute>() || dest.hasRoute<LoginRoute>() ||
+            dest.hasRoute<AccountRoute>() || dest.hasRoute<OnboardingRoute>()
+        if (pendingInvite != null && sessionState is SessionState.Ready && !inAuthFlow &&
+            currentTab != MainTab.Shared
+        ) {
+            navController.switchTab(MainTab.Shared)
+        }
+    }
+
     // Sin internet: la pantalla "sin conexión" se dibuja encima de la actual (sin navegar), solo
     // para quien ya tiene sesión. En el Login los errores de red los muestra el propio Login.
     val isOnline by connectivityMonitor.isOnline.collectAsStateWithLifecycle()
@@ -116,7 +133,14 @@ fun AppNavHost(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                NavHost(navController = navController, startDestination = SplashRoute) {
+                NavHost(
+                    navController = navController,
+                    startDestination = SplashRoute,
+                    enterTransition = { RetroTransitions.enter(initialState, targetState) },
+                    exitTransition = { RetroTransitions.exit(initialState, targetState) },
+                    popEnterTransition = { RetroTransitions.popEnter(initialState, targetState) },
+                    popExitTransition = { RetroTransitions.popExit(initialState, targetState) },
+                ) {
                     composable<SplashRoute> {
                         SplashScreen(
                             sessionState = sessionState,
@@ -151,24 +175,39 @@ fun AppNavHost(
                         )
                     }
                     composable<HomeRoute> {
-                        HomeScreen(
-                            greetingName = profile?.shownName,
-                            onStartCapricho = { navController.navigate(PredictCaprichoRoute) },
-                        )
+                        CrtTransition {
+                            HomeScreen(
+                                greetingName = profile?.shownName,
+                                onStartCapricho = { navController.navigate(PredictCaprichoRoute) },
+                            )
+                        }
                     }
                     composable<PredictCaprichoRoute> {
                         PredictCaprichoScreen(
                             onNavigateBack = { navController.popBackStack() },
                         )
                     }
-                    composable<HistoryRoute> { HistoryScreen() }
+                    composable<HistoryRoute> {
+                        CrtTransition {
+                            HistoryScreen(
+                                onOpenGroup = { groupId ->
+                                    navController.navigate(SharedGroupRoute(groupId)) { launchSingleTop = true }
+                                },
+                            )
+                        }
+                    }
                     composable<GoalsRoute> {
-                        GoalsScreen(
-                            onOpenStrategy = { goalId ->
-                                // singleTop: un doble toque no apila dos pantallas de Estrategia
-                                navController.navigate(StrategyRoute(goalId)) { launchSingleTop = true }
-                            },
-                        )
+                        CrtTransition {
+                            GoalsScreen(
+                                onOpenStrategy = { goalId ->
+                                    // singleTop: un doble toque no apila dos pantallas de Estrategia
+                                    navController.navigate(StrategyRoute(goalId)) { launchSingleTop = true }
+                                },
+                                onOpenGroup = { groupId ->
+                                    navController.navigate(SharedGroupRoute(groupId)) { launchSingleTop = true }
+                                },
+                            )
+                        }
                     }
                     composable<StrategyRoute> { backStackEntry ->
                         val route = backStackEntry.toRoute<StrategyRoute>()
@@ -177,12 +216,30 @@ fun AppNavHost(
                             onNavigateBack = { navController.popBackStack() },
                         )
                     }
-                    composable<ProfileRoute> {
-                        ProfileScreen(
-                            profile = profile,
-                            onProfileSaved = sessionViewModel::onProfileSaved,
-                            onSignOut = sessionViewModel::signOut,
+                    composable<SharedRoute> {
+                        CrtTransition {
+                            SharedGroupsScreen(
+                                onOpenGroup = { groupId ->
+                                    navController.navigate(SharedGroupRoute(groupId)) { launchSingleTop = true }
+                                },
+                            )
+                        }
+                    }
+                    composable<SharedGroupRoute> { entry ->
+                        val route = entry.toRoute<SharedGroupRoute>()
+                        SharedGroupScreen(
+                            groupId = route.groupId,
+                            onNavigateBack = { navController.popBackStack() },
                         )
+                    }
+                    composable<ProfileRoute> {
+                        CrtTransition {
+                            ProfileScreen(
+                                profile = profile,
+                                onProfileSaved = sessionViewModel::onProfileSaved,
+                                onSignOut = sessionViewModel::signOut,
+                            )
+                        }
                     }
                 }
             }

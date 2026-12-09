@@ -19,7 +19,7 @@ class PixelIconsTest {
 
     @Test
     fun `los íconos de la barra inferior son cuadrados de 9x9`() {
-        listOf(PixelIcon.Home, PixelIcon.History, PixelIcon.Goals, PixelIcon.Profile).forEach { icon ->
+        listOf(PixelIcon.Home, PixelIcon.History, PixelIcon.Goals, PixelIcon.Shared, PixelIcon.Profile).forEach { icon ->
             assertEquals(9, icon.rows.size, "alto de $icon")
             assertTrue(icon.rows.all { it.length == 9 }, "ancho de $icon")
         }

@@ -8,12 +8,14 @@ import com.example.caprichoapp.data.repository.SupabaseCategoryRepository
 import com.example.caprichoapp.data.repository.SupabaseExpenseRepository
 import com.example.caprichoapp.data.repository.SupabaseGoalRepository
 import com.example.caprichoapp.data.repository.SupabaseProfileRepository
+import com.example.caprichoapp.data.repository.SupabaseSharedGroupRepository
 import com.example.caprichoapp.data.repository.SupabaseStrategyRepository
 import com.example.caprichoapp.domain.repository.AuthRepository
 import com.example.caprichoapp.domain.repository.CategoryRepository
 import com.example.caprichoapp.domain.repository.ExpenseRepository
 import com.example.caprichoapp.domain.repository.GoalRepository
 import com.example.caprichoapp.domain.repository.ProfileRepository
+import com.example.caprichoapp.domain.repository.SharedGroupRepository
 import com.example.caprichoapp.domain.repository.StrategyRepository
 import com.example.caprichoapp.feature.auth.AccountViewModel
 import com.example.caprichoapp.feature.auth.LoginViewModel
@@ -23,6 +25,8 @@ import com.example.caprichoapp.feature.history.HistoryViewModel
 import com.example.caprichoapp.feature.onboarding.OnboardingViewModel
 import com.example.caprichoapp.feature.predict.PredictCaprichoViewModel
 import com.example.caprichoapp.feature.profile.ProfileViewModel
+import com.example.caprichoapp.feature.shared.SharedGroupViewModel
+import com.example.caprichoapp.feature.shared.SharedGroupsViewModel
 import com.example.caprichoapp.feature.strategy.StrategyViewModel
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -127,6 +131,7 @@ val appModule = module {
     singleOf(::SupabaseGoalRepository) bind GoalRepository::class
     singleOf(::SupabaseExpenseRepository) bind ExpenseRepository::class
     singleOf(::SupabaseStrategyRepository) bind StrategyRepository::class
+    singleOf(::SupabaseSharedGroupRepository) bind SharedGroupRepository::class
 
     // ViewModels
     viewModelOf(::SessionViewModel)
@@ -138,4 +143,6 @@ val appModule = module {
     viewModelOf(::HistoryViewModel)
     viewModelOf(::StrategyViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::SharedGroupsViewModel)
+    viewModelOf(::SharedGroupViewModel)
 }

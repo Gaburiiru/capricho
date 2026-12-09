@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.profile
 
+import com.example.caprichoapp.core.platform.AppSounds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.caprichoapp.domain.model.Profile
@@ -133,6 +134,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             profileRepository.saveProfile(draft).fold(
                 onSuccess = { updatedProfile ->
+                    AppSounds.success()
                     _uiState.update {
                         it.copy(
                             isSaving = false,

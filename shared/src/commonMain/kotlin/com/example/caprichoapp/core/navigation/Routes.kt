@@ -24,6 +24,12 @@ data object GoalsRoute
 data object HomeRoute
 @Serializable
 data object ProfileRoute
+@Serializable
+data object SharedRoute
+
+// ---- Grupos compartidos ----
+@Serializable
+data class SharedGroupRoute(val groupId: String)
 
 // ---- Flujo de Predicción ----
 @Serializable

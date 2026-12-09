@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Invitación a Capricho</title>
+  <!--
+    Página puente de las invitaciones a grupos compartidos (ver core/invite/InviteLinks.kt).
+    WhatsApp no vuelve tocable un link "capricho://", así que se comparte este link https:
+    la página abre la app con capricho://join?c=CÓDIGO y, si no puede, muestra el código.
+    Se publica con GitHub Pages (Settings → Pages → rama main, carpeta /docs).
+  -->
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f6efe4; color: #2b2118;
+    }
+    @media (prefers-color-scheme: dark) { body { background: #1d1813; color: #f3e9dc; } .card { background: #2a231c !important; } }
+    .card {
+      max-width: 360px; margin: 24px; padding: 28px 24px; text-align: center;
+      background: #fffaf2; border: 3px solid #2b2118; box-shadow: 6px 6px 0 #2b2118;
+    }
+    h1 { font-size: 20px; letter-spacing: 2px; margin: 0 0 8px; }
+    p { line-height: 1.5; margin: 10px 0; }
+    .code { font: bold 34px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 6px; margin: 16px 0; }
+    .button {
+      display: block; margin: 18px 0 8px; padding: 14px; text-decoration: none; font-weight: bold;
+      background: #e8743b; color: #fff; border: 3px solid #2b2118; box-shadow: 4px 4px 0 #2b2118;
+    }
+    .muted { font-size: 14px; opacity: .75; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>CAPRICHO</h1>
+    <div id="ok" class="hidden">
+      <p>Te invitaron a un grupo para compartir gastos y metas.</p>
+      <a id="open" class="button" href="#">Abrir en Capricho</a>
+      <p class="muted">Si no se abre, entrá a la app → <b>Compartidos</b> → <b>Unirme</b> y escribí este código:</p>
+      <div id="code" class="code"></div>
+      <p class="muted">¿No tenés la app? Pedile el instalador a quien te invitó.</p>
+    </div>
+    <div id="bad" class="hidden">
+      <p>Este link de invitación no es válido. Pedí que te lo manden de nuevo.</p>
+    </div>
+  </main>
+  <script>
+    (function () {
+      // Mismo alfabeto que la base: sin I, O, 0 ni 1
+      var raw = new URLSearchParams(location.search).get("c") || "";
+      var code = raw.trim().toUpperCase();
+      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+        document.getElementById("bad").classList.remove("hidden");
+        return;
+      }
+      var appLink = "capricho://join?c=" + code;
+      // En Android, Chrome abre la app con un link "intent:"
+      var href = /Android/i.test(navigator.userAgent)
+        ? "intent://join?c=" + code + "#Intent;scheme=capricho;package=com.example.caprichoapp;end"
+        : appLink;
+      document.getElementById("code").textContent = code;
+      document.getElementById("open").setAttribute("href", href);
+      document.getElementById("ok").classList.remove("hidden");
+    })();
+  </script>
+</body>
+</html>

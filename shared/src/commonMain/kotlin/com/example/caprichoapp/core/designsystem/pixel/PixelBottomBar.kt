@@ -1,5 +1,6 @@
 package com.example.caprichoapp.core.designsystem.pixel
 
+import com.example.caprichoapp.core.platform.LocalClickFeedback
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -72,6 +73,7 @@ private fun RowScope.BarItem(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = remember { PixelCutShape(3.dp) }
+    val feedback = LocalClickFeedback.current
     val lift by animateDpAsState(
         targetValue = if (selected) (-2).dp else 0.dp,
         animationSpec = spring(),
@@ -85,7 +87,7 @@ private fun RowScope.BarItem(
             .height(48.dp)
             .clip(shape)
             .background(if (selected) colors.primaryContainer else Color.Transparent, shape)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .selectable(selected = selected, role = Role.Tab, onClick = { feedback.tick(); onClick() })
             .semantics { contentDescription = item.label },
         contentAlignment = Alignment.Center,
     ) {

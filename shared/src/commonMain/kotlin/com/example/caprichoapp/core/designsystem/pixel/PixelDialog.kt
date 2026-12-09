@@ -117,7 +117,10 @@ fun PixelDialog(
     }
 }
 
-/** Confirmación de una acción. Con [destructive] el botón principal se pinta como peligro. */
+/**
+ * Confirmación de una acción. Con [destructive] el botón principal se pinta como peligro.
+ * [enabled] = false mientras la acción está en curso; [error] se muestra debajo del mensaje.
+ */
 @Composable
 fun PixelConfirmDialog(
     title: String,
@@ -126,6 +129,8 @@ fun PixelConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
+    enabled: Boolean = true,
+    error: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     PixelDialog(
@@ -136,6 +141,7 @@ fun PixelConfirmDialog(
             PixelButton(
                 text = confirmText,
                 onClick = onConfirm,
+                enabled = enabled,
                 variant = if (destructive) PixelButtonVariant.Danger else PixelButtonVariant.Primary,
                 showArrow = false,
                 modifier = Modifier.fillMaxWidth(),
@@ -151,5 +157,14 @@ fun PixelConfirmDialog(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

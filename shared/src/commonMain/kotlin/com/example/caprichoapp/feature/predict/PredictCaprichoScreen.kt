@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.predict
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -380,6 +381,7 @@ private fun AmountCard(amountText: String, compact: Boolean) {
                     color = colors.lcdInk,
                     style = pixel.display.copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     softWrap = false,
                     textAlign = TextAlign.Center,
                 )
@@ -704,6 +706,7 @@ private fun ResultHero(
             style = CaprichoTheme.pixelText.display.copy(fontSize = 34.sp, lineHeight = 40.sp),
             color = color,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         PixelProgressBar(progress = progress, color = color, height = 10.dp)
         Text(
@@ -758,6 +761,7 @@ private fun GoalImpactRow(impact: GoalImpactInfo) {
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.onSurface,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
             GapLine(
@@ -940,6 +944,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
             color = colors.onSurface,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

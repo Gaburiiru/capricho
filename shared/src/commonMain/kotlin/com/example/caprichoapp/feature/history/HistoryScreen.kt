@@ -1,13 +1,21 @@
 package com.example.caprichoapp.feature.history
 
+import com.example.caprichoapp.core.designsystem.components.SkeletonList
+import com.example.caprichoapp.core.designsystem.components.SharedBadge
+import com.example.caprichoapp.core.designsystem.components.AddButton
 import com.example.caprichoapp.core.designsystem.Spacing
 import com.example.caprichoapp.core.designsystem.components.MascotMessageState
+import com.example.caprichoapp.core.designsystem.components.PeriodBar
+import com.example.caprichoapp.core.designsystem.components.PeriodSheet
+import com.example.caprichoapp.domain.model.MyShare
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
@@ -68,15 +77,10 @@ import com.example.caprichoapp.domain.model.Durability
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 
-private enum class TimeFilter(val label: String) {
-    DAY("Día"),
-    MONTH("Mes"),
-    YEAR("Año"),
-}
-
 @Composable
 fun HistoryScreen(
     viewModel: HistoryViewModel = koinViewModel(),
+    onOpenGroup: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
@@ -84,7 +88,8 @@ fun HistoryScreen(
     var editingExpense by remember { mutableStateOf<Expense?>(null) }
     var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
     var showDetailDialog by remember { mutableStateOf(false) }
-    var selectedTimeFilter by remember { mutableStateOf(TimeFilter.MONTH) }
+    var showPeriodSheet by remember { mutableStateOf(false) }
+    val todayDate = remember { today() }
 
     // Al navegar a la pantalla se refresca siempre el sueldo y los gastos actualizados
     LaunchedEffect(Unit) {
@@ -131,27 +136,35 @@ fun HistoryScreen(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            PixelButton(
-                text = "Gasto",
+            // Con la lista vacía ya está el botón grande de "Agregar mi primer gasto"
+            AddButton(
+                contentDescription = "Agregar gasto",
                 onClick = openAddDialog,
-                size = PixelButtonSize.Compact,
-                icon = PixelIcon.Plus,
+                visible = !state.isLoading && !state.hasNoExpensesAtAll,
             )
         }
 
         Spacer(Modifier.height(12.dp))
 
-        // Selector de período (Día / Mes / Año)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TimeFilter.entries.forEach { filter ->
-                PixelChip(
-                    text = filter.label,
-                    selected = filter == selectedTimeFilter,
-                    onClick = { selectedTimeFilter = filter },
-                )
+        // Período: las flechas lo recorren y el botón de filtros abre el resto de las opciones
+        PeriodBar(
+            period = state.period,
+            today = todayDate,
+            onShift = viewModel::shiftPeriod,
+            onOpenFilters = { showPeriodSheet = true },
+        )
+
+        // Personales / Compartidos: solo si el usuario está en algún grupo
+        if (state.hasGroups) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExpenseSource.entries.forEach { source ->
+                    PixelChip(
+                        text = source.label,
+                        selected = state.source == source,
+                        onClick = { viewModel.setSource(source) },
+                    )
+                }
             }
         }
 
@@ -164,25 +177,24 @@ fun HistoryScreen(
         }
 
         if (state.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.primary)
-            }
-        } else if (state.expenses.isEmpty()) {
+            // Esqueleto con la forma de la pantalla: el resumen y algunas filas
+            SkeletonList(rows = 3, withSummary = true)
+        } else if (state.hasNoExpensesAtAll) {
             EmptyHistoryState(onAddClick = openAddDialog)
         } else {
-            val totalSpent = state.expenses.sumOf { it.amount }
-            val percentOfSalary = if (state.monthlySalary > 0.0) (totalSpent / state.monthlySalary) * 100.0 else 0.0
-            val categoryTotals = remember(state.expenses) {
-                state.expenses
-                    .groupBy { it.categoryName }
-                    .mapValues { (_, items) -> items.sumOf { it.amount } }
-                    .entries
-                    .sortedByDescending { it.value }
-                    .associate { it.key to it.value }
-            }
+            val totalSpent = state.totalSpent
+            // Sin filtro de fechas se compara contra el sueldo; con filtro se muestra solo el gasto del período
+            val salary = if (state.comparesWithSalary) state.monthlySalary else 0.0
+            val percentOfSalary = if (salary > 0.0) (totalSpent / salary) * 100.0 else 0.0
+            val categoryTotals = state.categoryTotals
             val palette = categoryPalette()
-            val categoryColors = remember(categoryTotals, palette) {
-                categoryTotals.keys.mapIndexed { index, name -> name to palette[index % palette.size] }.toMap()
+            // Lo compartido siempre va en rosa (el color de los grupos); las categorías usan el resto de la paleta
+            val sharedColor = colors.secondary
+            val categoryColors = remember(categoryTotals, palette, sharedColor) {
+                val personal = categoryTotals.keys.filter { it != HistoryUiState.SHARED_CATEGORY }
+                val personalPalette = palette.filter { it != sharedColor }
+                personal.mapIndexed { index, name -> name to personalPalette[index % personalPalette.size] }.toMap() +
+                    (HistoryUiState.SHARED_CATEGORY to sharedColor)
             }
 
             // El resumen es parte de la lista: todo se desplaza junto y queda más lugar para los gastos
@@ -193,30 +205,61 @@ fun HistoryScreen(
                 item(key = "summary") {
                     SummaryCard(
                         total = totalSpent,
-                        monthlySalary = state.monthlySalary,
+                        monthlySalary = salary,
+                        periodLabel = if (state.comparesWithSalary) null else state.period.label(todayDate),
                         percentOfSalary = percentOfSalary,
                         categoryTotals = categoryTotals,
                         categoryColors = categoryColors,
                         onClick = { showDetailDialog = true },
+                        onClearPeriod = viewModel::clearPeriod,
                     )
                 }
-                items(state.expenses, key = { it.id.ifBlank { it.title ?: "sin-id" } }) { expense ->
-                    ExpenseRow(
-                        expense = expense,
-                        categoryColor = categoryColors[expense.categoryName] ?: colors.primary,
-                        onEdit = {
-                            viewModel.clearSaveError()
-                            editingExpense = expense
-                        },
-                        onDelete = { expenseToDelete = expense },
-                    )
+                if (state.entries.isEmpty()) {
+                    item(key = "empty-period") {
+                        Text(
+                            text = "No hay gastos en este período.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        )
+                    }
+                }
+                items(
+                    state.entries,
+                    key = { entry ->
+                        when (entry) {
+                            is HistoryEntry.Personal -> "p-" + entry.expense.id.ifBlank { entry.expense.title ?: "sin-id" }
+                            is HistoryEntry.Shared -> "s-" + entry.share.expenseId
+                        }
+                    },
+                ) { entry ->
+                    when (entry) {
+                        is HistoryEntry.Personal -> {
+                            val expense = entry.expense
+                            ExpenseRow(
+                                expense = expense,
+                                categoryColor = categoryColors[expense.categoryName] ?: colors.primary,
+                                onEdit = {
+                                    viewModel.clearSaveError()
+                                    editingExpense = expense
+                                },
+                                onDelete = { expenseToDelete = expense },
+                            )
+                        }
+                        is HistoryEntry.Shared -> SharedShareRow(
+                            share = entry.share,
+                            categoryColor = categoryColors[HistoryUiState.SHARED_CATEGORY] ?: colors.primary,
+                            onClick = { onOpenGroup(entry.share.groupId) },
+                        )
+                    }
                 }
             }
 
             if (showDetailDialog) {
                 ExpenseDetailDialog(
                     totalSpent = totalSpent,
-                    monthlySalary = state.monthlySalary,
+                    monthlySalary = salary,
                     percentOfSalary = percentOfSalary,
                     categoryTotals = categoryTotals,
                     categoryColors = categoryColors,
@@ -224,6 +267,18 @@ fun HistoryScreen(
                 )
             }
         }
+    }
+
+    if (showPeriodSheet) {
+        PeriodSheet(
+            current = state.period,
+            today = todayDate,
+            onApply = { period ->
+                viewModel.setPeriod(period)
+                showPeriodSheet = false
+            },
+            onDismiss = { showPeriodSheet = false },
+        )
     }
 
     if (showAddDialog) {
@@ -324,14 +379,18 @@ private fun Double.formatPercentage(): String {
     return "${(this + 0.05).formatPercentCapped().removeSuffix(",0")}%"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SummaryCard(
     total: Double,
     monthlySalary: Double,
+    /** Si no es null hay un filtro de fechas: se muestra el período en vez del sueldo, con un botón para volver. */
+    periodLabel: String?,
     percentOfSalary: Double,
     categoryTotals: Map<String, Double>,
     categoryColors: Map<String, Color>,
     onClick: () -> Unit,
+    onClearPeriod: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = remember { PixelCutShape(4.dp) }
@@ -360,29 +419,49 @@ private fun SummaryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "SUELDO",
+                        text = if (periodLabel != null) "PERÍODO" else "SUELDO",
                         style = CaprichoTheme.pixelText.tag,
                         color = colors.primary,
                     )
                     Text(
-                        text = if (hasSalary) "$ ${monthlySalary.toLong().formatThousands()}" else "Sin configurar",
+                        text = when {
+                            periodLabel != null -> periodLabel
+                            hasSalary -> "$ ${monthlySalary.toLong().formatThousands()}"
+                            else -> "Sin configurar"
+                        },
                         style = CaprichoTheme.pixelText.display.copy(fontSize = 20.sp, lineHeight = 24.sp),
                         color = colors.onSurface,
-                        maxLines = 1,
+                        maxLines = if (periodLabel != null) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                if (hasSalary) {
+                if (periodLabel != null) {
+                    // Vuelve al mes en curso con la tarjeta del sueldo (no borra nada)
+                    PixelIconButton(
+                        icon = PixelIcon.Reset,
+                        contentDescription = "Volver al mes actual",
+                        onClick = onClearPeriod,
+                        buttonSize = 40.dp,
+                    )
+                } else if (hasSalary) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "LIBRE",
                             style = CaprichoTheme.pixelText.tag,
                             color = freeColor,
                         )
+                        // Porcentaje y monto en dos líneas: en pantallas chicas no le quitan lugar al sueldo
                         Text(
-                            text = "${freePercent.formatPercentage()} ($${freeSalary.toLong().formatThousands()})",
+                            text = freePercent.formatPercentage(),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = freeColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "$${freeSalary.toLong().formatThousands()}",
+                            style = MaterialTheme.typography.labelMedium,
                             color = freeColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -391,11 +470,11 @@ private fun SummaryCard(
                 }
             }
 
-            // Gasto total y porcentaje equivalente
-            Row(
+            // Gasto total y porcentaje: si no entran en una línea, el porcentaje pasa abajo
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -438,6 +517,7 @@ private fun SummaryCard(
                     text = "Toca para ver gráfico y detalle",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 Text(
                     text = "Ver más ↗",
@@ -740,6 +820,62 @@ private fun ExpenseRow(
             variant = PixelButtonVariant.Danger,
             buttonSize = 40.dp,
         )
+    }
+}
+
+/**
+ * Mi parte de un gasto de un grupo. No se edita desde acá (es del grupo): tocarla abre el grupo.
+ */
+@Composable
+private fun SharedShareRow(
+    share: MyShare,
+    categoryColor: Color,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = remember { PixelCutShape(3.dp) }
+    // Igual que un gasto personal: "■ categoría · fecha", con el grupo como categoría.
+    // Quién pagó y el total del grupo se ven al tocarla (abre el grupo).
+    val detail = "${share.groupName} · ${share.spentAt.shortDate()}"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceContainerHigh, shape)
+            .border(2.dp, colors.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = share.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$${((share.myShareCents + 50) / 100).formatThousands()}",
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                color = colors.primary,
+                maxLines = 1,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(categoryColor))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        SharedBadge()
     }
 }
 

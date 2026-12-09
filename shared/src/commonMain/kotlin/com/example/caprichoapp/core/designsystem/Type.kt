@@ -11,18 +11,16 @@ import androidx.compose.ui.unit.sp
 import caprichoapp.shared.generated.resources.Res
 import caprichoapp.shared.generated.resources.Silkscreen_Bold
 import caprichoapp.shared.generated.resources.Silkscreen_Regular
-import caprichoapp.shared.generated.resources.Nunito_Bold
-import caprichoapp.shared.generated.resources.Nunito_ExtraBold
-import caprichoapp.shared.generated.resources.Nunito_Regular
-import caprichoapp.shared.generated.resources.Nunito_SemiBold
+import caprichoapp.shared.generated.resources.DepartureMono_Regular
 import org.jetbrains.compose.resources.Font
 
+/**
+ * Fuente de lectura (Departure Mono, SIL OFL): pixel monoespaciada pensada para leerse en tamaños chicos.
+ * Tiene un solo grosor; las negritas las sintetiza Compose.
+ */
 @Composable
-fun nunitoFamily() = FontFamily(
-    Font(Res.font.Nunito_Regular, FontWeight.Normal),
-    Font(Res.font.Nunito_SemiBold, FontWeight.SemiBold),
-    Font(Res.font.Nunito_Bold, FontWeight.Bold),
-    Font(Res.font.Nunito_ExtraBold, FontWeight.ExtraBold),
+fun readingFontFamily() = FontFamily(
+    Font(Res.font.DepartureMono_Regular, FontWeight.Normal),
 )
 
 /** Fuente pixel (Silkscreen, SIL OFL) para detalles estilo años 90: pantalla del bicho, botones, etiquetas. */
@@ -35,8 +33,8 @@ fun pixelFontFamily() = FontFamily(
 /**
  * Escala tipográfica "pixel". Regla de uso:
  *  - Silkscreen (pixel): títulos, botones, números grandes y etiquetas CORTAS.
- *  - Nunito: todo texto de lectura (descripciones, ayudas, datos).
- * Así los textos largos se leen bien y el estilo retro queda en los detalles.
+ *  - Departure Mono: todo texto de lectura (descripciones, ayudas, datos). También es pixel,
+ *    pero dibujada para leerse chica, así toda la app mantiene la onda retro.
  */
 @Immutable
 data class PixelTextStyles(
@@ -67,14 +65,26 @@ val LocalPixelTextStyles = staticCompositionLocalOf { pixelTextStyles(FontFamily
 
 @Composable
 fun caprichoTypography(): Typography {
-    val nunito = nunitoFamily()
+    val reading = readingFontFamily()
+    // Departure Mono es ancha (monoespaciada): un punto menos que la fuente anterior para que entre lo mismo.
+    // Se definen todos los estilos para que ninguno caiga en la fuente del sistema.
+    fun style(weight: FontWeight, size: Int, line: Int) =
+        TextStyle(fontFamily = reading, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
     return Typography(
-        displayLarge = TextStyle(fontFamily = nunito, fontWeight = FontWeight.ExtraBold, fontSize = 56.sp, lineHeight = 64.sp),
-        headlineMedium = TextStyle(fontFamily = nunito, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp),
-        titleLarge = TextStyle(fontFamily = nunito, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
-        titleMedium = TextStyle(fontFamily = nunito, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
-        bodyLarge = TextStyle(fontFamily = nunito, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-        bodyMedium = TextStyle(fontFamily = nunito, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
-        labelLarge = TextStyle(fontFamily = nunito, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+        displayLarge = style(FontWeight.Bold, 52, 60),
+        displayMedium = style(FontWeight.Bold, 42, 50),
+        displaySmall = style(FontWeight.Bold, 34, 42),
+        headlineLarge = style(FontWeight.Bold, 30, 38),
+        headlineMedium = style(FontWeight.Bold, 26, 34),
+        headlineSmall = style(FontWeight.Bold, 22, 30),
+        titleLarge = style(FontWeight.Bold, 20, 26),
+        titleMedium = style(FontWeight.Bold, 15, 22),
+        titleSmall = style(FontWeight.Bold, 13, 20),
+        bodyLarge = style(FontWeight.Normal, 15, 22),
+        bodyMedium = style(FontWeight.Normal, 13, 19),
+        bodySmall = style(FontWeight.Normal, 12, 17),
+        labelLarge = style(FontWeight.Normal, 13, 19),
+        labelMedium = style(FontWeight.Normal, 12, 17),
+        labelSmall = style(FontWeight.Normal, 11, 16),
     )
-}
+}

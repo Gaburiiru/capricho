@@ -260,7 +260,7 @@ private fun MessageBox(text: String, isError: Boolean) {
     }
 }
 
-/** Ayuda o error debajo de un campo. Va en Nunito: es texto de lectura. */
+/** Ayuda o error debajo de un campo. Va en la fuente de lectura (Departure Mono). */
 @Composable
 private fun FieldMessage(text: String?, isError: Boolean) {
     if (text == null) return

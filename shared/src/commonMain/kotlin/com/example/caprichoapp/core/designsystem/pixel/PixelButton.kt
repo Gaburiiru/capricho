@@ -1,5 +1,6 @@
 package com.example.caprichoapp.core.designsystem.pixel
 
+import com.example.caprichoapp.core.platform.LocalClickFeedback
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -99,6 +100,7 @@ fun PixelButton(
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val feedback = LocalClickFeedback.current
     val compact = size == PixelButtonSize.Compact
     val shape = remember { PixelCutShape(3.dp) }
     val palette = buttonPalette(variant, enabled)
@@ -130,6 +132,7 @@ fun PixelButton(
                     role = Role.Button,
                     onClick = {
                         focusManager.clearFocus()
+                        feedback.tick()
                         keyboardController?.hide()
                         onClick()
                     },
@@ -176,11 +179,13 @@ fun PixelIconButton(
     modifier: Modifier = Modifier,
     variant: PixelButtonVariant = PixelButtonVariant.Secondary,
     buttonSize: Dp = 44.dp,
+    enabled: Boolean = true,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val feedback = LocalClickFeedback.current
     val shape = remember { PixelCutShape(2.dp) }
-    val palette = buttonPalette(variant, enabled = true)
+    val palette = buttonPalette(variant, enabled = enabled)
 
     Box(
         modifier = modifier
@@ -190,9 +195,11 @@ fun PixelIconButton(
             .then(if (palette.border != null) Modifier.border(2.dp, palette.border, shape) else Modifier)
             .semantics { this.contentDescription = contentDescription }
             .clickable(
+                enabled = enabled,
                 role = Role.Button,
                 onClick = {
                     focusManager.clearFocus()
+                    feedback.tick()
                     keyboardController?.hide()
                     onClick()
                 },
@@ -213,6 +220,7 @@ fun PixelTextButton(
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val feedback = LocalClickFeedback.current
 
     Box(
         modifier = modifier
@@ -222,6 +230,7 @@ fun PixelTextButton(
                 role = Role.Button,
                 onClick = {
                     focusManager.clearFocus()
+                    feedback.tick()
                     keyboardController?.hide()
                     onClick()
                 },

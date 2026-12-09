@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.history
 
+import com.example.caprichoapp.core.platform.AppSounds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.caprichoapp.core.util.today
@@ -10,6 +11,9 @@ import com.example.caprichoapp.domain.model.Durability
 import com.example.caprichoapp.domain.repository.CategoryRepository
 import com.example.caprichoapp.domain.repository.ExpenseRepository
 import com.example.caprichoapp.domain.repository.ProfileRepository
+import com.example.caprichoapp.domain.repository.SharedGroupRepository
+import com.example.caprichoapp.domain.model.PeriodFilter
+import com.example.caprichoapp.domain.model.PeriodKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +25,8 @@ class HistoryViewModel(
     private val expenseRepository: ExpenseRepository,
     private val profileRepository: ProfileRepository,
     private val categoryRepository: CategoryRepository,
+    /** Para sumar mi parte de los gastos de mis grupos. Null en los tests que no la usan. */
+    private val sharedGroupRepository: SharedGroupRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HistoryUiState())
@@ -55,6 +61,9 @@ class HistoryViewModel(
 
             val profileResult = profileRepository.fetchProfile()
             val expensesResult = expenseRepository.getExpenses()
+            // Lo compartido es un agregado: si falla, se muestran igual los gastos personales
+            val myId = sharedGroupRepository?.currentUserId()
+            val groups = if (myId != null) sharedGroupRepository?.getGroups()?.getOrNull() else null
             val profile = profileResult.getOrNull()
             val expenses = expensesResult.getOrElse { _state.value.expenses }
                 .sortedWith(compareByDescending<Expense> { it.spentAt }.thenByDescending { it.id })
@@ -73,9 +82,32 @@ class HistoryViewModel(
                     expenses = expenses,
                     monthlySalary = profile?.monthlySalary ?: it.monthlySalary,
                     error = error,
+                    shares = if (groups != null && myId != null) groups.flatMap { g -> g.sharesOf(myId) } else it.shares,
+                    hasGroups = groups?.isNotEmpty() ?: it.hasGroups,
                 )
             }
         }
+    }
+
+    fun setPeriod(period: PeriodFilter) {
+        _state.update { it.copy(period = period) }
+    }
+
+    /** Período anterior (-1) o siguiente (+1); no avanza más allá de hoy. */
+    fun shiftPeriod(steps: Int) {
+        val current = _state.value.period
+        if (!current.canShift) return
+        if (steps > 0 && current.isCurrentOrFuture(today())) return
+        _state.update { it.copy(period = current.shift(steps)) }
+    }
+
+    /** El botón de volver de la tarjeta: vuelve al mes en curso. */
+    fun clearPeriod() {
+        _state.update { it.copy(period = PeriodFilter.of(PeriodKind.MONTH, today())) }
+    }
+
+    fun setSource(source: ExpenseSource) {
+        _state.update { it.copy(source = source) }
     }
 
     fun addExpense(expense: Expense) = save("No se pudo guardar el gasto.") {
@@ -100,6 +132,7 @@ class HistoryViewModel(
             _state.update { it.copy(isSaving = true, saveError = null) }
             action()
                 .onSuccess {
+                    AppSounds.success()
                     _state.update { it.copy(isSaving = false, savedCount = it.savedCount + 1) }
                     loadExpenses()
                 }
@@ -114,7 +147,10 @@ class HistoryViewModel(
     fun deleteExpense(expenseId: String) {
         viewModelScope.launch {
             expenseRepository.deleteExpense(expenseId)
-                .onSuccess { loadExpenses() }
+                .onSuccess {
+                    AppSounds.delete()
+                    loadExpenses()
+                }
                 .onFailure { error ->
                     _state.update { it.copy(error = error.message ?: "No se pudo eliminar el gasto.") }
                 }

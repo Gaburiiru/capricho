@@ -1,5 +1,15 @@
 package com.example.caprichoapp.feature.profile
 
+import com.example.caprichoapp.core.prefs.AppPreferences
+import com.example.caprichoapp.core.designsystem.pixel.PixelSwitch
+import com.example.caprichoapp.core.designsystem.pixel.PixelIconImage
+import com.example.caprichoapp.core.designsystem.components.AvatarPickerSheet
+import com.example.caprichoapp.core.designsystem.components.AvatarFrame
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.caprichoapp.core.designsystem.components.LowSalaryConfirmDialog
 import com.example.caprichoapp.core.designsystem.CaprichoTheme
 import com.example.caprichoapp.core.designsystem.Spacing
-import com.example.caprichoapp.core.designsystem.mascot.Mascot
-import com.example.caprichoapp.core.designsystem.mascot.MascotMood
 import com.example.caprichoapp.core.designsystem.pixel.PixelAmountField
 import com.example.caprichoapp.core.designsystem.pixel.PixelButton
 import com.example.caprichoapp.core.designsystem.pixel.PixelCutShape
@@ -54,6 +62,20 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
     val cardShape = remember { PixelCutShape(3.dp) }
+    val avatar by AppPreferences.avatar.collectAsState()
+    val soundEnabled by AppPreferences.soundEnabled.collectAsState()
+    var pickingAvatar by remember { mutableStateOf(false) }
+
+    if (pickingAvatar) {
+        AvatarPickerSheet(
+            current = avatar,
+            onSave = {
+                AppPreferences.setAvatar(it)
+                pickingAvatar = false
+            },
+            onDismiss = { pickingAvatar = false },
+        )
+    }
 
     LaunchedEffect(profile) {
         viewModel.initFromProfile(profile)
@@ -76,8 +98,12 @@ fun ProfileScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.Section),
     ) {
-        // Al editar, la mascota se achica para que el formulario y "Guardar" entren en pantalla
-        Mascot(MascotMood.Idle, Modifier.size(if (state.isEditing) 72.dp else 110.dp))
+        // Avatar propio (Capi ya aparece en el resto de la app). Al editar se achica para que entre "Guardar"
+        AvatarFrame(
+            avatar = avatar,
+            size = if (state.isEditing) 72.dp else 116.dp,
+            onEdit = { pickingAvatar = true },
+        )
 
         if (!state.isEditing) {
             if (profile != null) {
@@ -108,6 +134,37 @@ fun ProfileScreen(
                         style = CaprichoTheme.pixelText.display.copy(fontSize = 26.sp, lineHeight = 30.sp),
                         color = colors.onSurface,
                     )
+                }
+
+                // Ajustes del teléfono
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.surfaceContainerHigh, cardShape)
+                        .border(3.dp, colors.outline, cardShape)
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PixelIconImage(
+                        icon = if (soundEnabled) PixelIcon.SoundOn else PixelIcon.SoundOff,
+                        tint = if (soundEnabled) colors.primary else colors.onSurfaceVariant,
+                        modifier = Modifier.width(22.dp),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "SONIDO",
+                            style = CaprichoTheme.pixelText.tag,
+                            color = colors.primary,
+                        )
+                        Text(
+                            text = "Blip al tocar botones. No suena con el teléfono en silencio.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    PixelSwitch(checked = soundEnabled, onCheckedChange = AppPreferences::setSoundEnabled)
                 }
 
                 Spacer(Modifier.height(Spacing.ContentToActions - Spacing.Section))

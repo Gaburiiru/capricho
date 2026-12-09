@@ -13,3 +13,10 @@ sealed interface GoalsUiState {
     }
     data class Error(val message: String) : GoalsUiState
 }
+
+/** Qué metas se muestran: todas, solo las personales o solo las de mis grupos. */
+enum class GoalSource(val label: String) {
+    ALL("Todas"),
+    PERSONAL("Personales"),
+    SHARED("Compartidas"),
+}
