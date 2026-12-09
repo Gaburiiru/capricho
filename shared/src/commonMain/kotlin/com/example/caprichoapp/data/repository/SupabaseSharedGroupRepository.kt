@@ -12,6 +12,8 @@ import com.example.caprichoapp.domain.model.InvitePreview
 import com.example.caprichoapp.domain.model.SharedGroup
 import com.example.caprichoapp.domain.repository.SharedGroupRepository
 import io.github.jan.supabase.SupabaseClient
+import com.example.caprichoapp.core.util.today
+import kotlinx.datetime.LocalDate
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -74,7 +76,7 @@ class SupabaseSharedGroupRepository(
         Unit
     }
 
-    override suspend fun addExpense(groupId: String, title: String, amountCents: Long): Result<Unit> =
+    override suspend fun addExpense(groupId: String, title: String, amountCents: Long, spentAt: LocalDate?): Result<Unit> =
         runCatchingCancellable {
             requireUserId()
             supabase.from(EXPENSES).insert(
@@ -84,6 +86,7 @@ class SupabaseSharedGroupRepository(
                     amount = amountCents.centsToAmount(),
                     splitAmong = null, // la base lo reparte entre los miembros activos
                     isSettlement = false,
+                    spentAt = (spentAt ?: today()).toString(),
                 ),
             )
             Unit
@@ -99,6 +102,7 @@ class SupabaseSharedGroupRepository(
                     amount = amountCents.centsToAmount(),
                     splitAmong = listOf(toUserId),
                     isSettlement = true,
+                    spentAt = today().toString(),
                 ),
             )
             Unit

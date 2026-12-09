@@ -1,5 +1,9 @@
 package com.example.caprichoapp.feature.history
 
+import com.example.caprichoapp.feature.receipt.ScannedReceiptNote
+import com.example.caprichoapp.feature.receipt.ScanTicketButton
+import com.example.caprichoapp.feature.receipt.ReceiptScannerDialog
+import com.example.caprichoapp.domain.receipt.ArcaReceipt
 import com.example.caprichoapp.core.designsystem.components.SkeletonList
 import com.example.caprichoapp.core.designsystem.components.SharedBadge
 import com.example.caprichoapp.core.designsystem.components.AddButton
@@ -89,6 +93,9 @@ fun HistoryScreen(
     var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
     var showDetailDialog by remember { mutableStateOf(false) }
     var showPeriodSheet by remember { mutableStateOf(false) }
+    // Escaneo del QR de ARCA: si hay un ticket leído, el alta de gasto viene con fecha y total
+    var scanning by remember { mutableStateOf(false) }
+    var scannedReceipt by remember { mutableStateOf<ArcaReceipt?>(null) }
     val todayDate = remember { today() }
 
     // Al navegar a la pantalla se refresca siempre el sueldo y los gastos actualizados
@@ -104,6 +111,7 @@ fun HistoryScreen(
         if (state.savedCount > 0) {
             showAddDialog = false
             editingExpense = null
+            scannedReceipt = null
         }
     }
 
@@ -137,10 +145,21 @@ fun HistoryScreen(
             }
             Spacer(Modifier.width(12.dp))
             // Con la lista vacía ya está el botón grande de "Agregar mi primer gasto"
+            val showActions = !state.isLoading && !state.hasNoExpensesAtAll
+            if (showActions) {
+                // Atajo: escanear el QR de ARCA de un ticket y cargar el gasto con fecha y total
+                PixelIconButton(
+                    icon = PixelIcon.Camera,
+                    contentDescription = "Escanear ticket",
+                    onClick = { scanning = true },
+                    buttonSize = 48.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             AddButton(
                 contentDescription = "Agregar gasto",
                 onClick = openAddDialog,
-                visible = !state.isLoading && !state.hasNoExpensesAtAll,
+                visible = showActions,
             )
         }
 
@@ -290,8 +309,23 @@ fun HistoryScreen(
             onDismiss = {
                 viewModel.clearSaveError()
                 showAddDialog = false
+                scannedReceipt = null
             },
             onSave = viewModel::addExpense,
+            scanned = scannedReceipt,
+            onScan = { scanning = true },
+        )
+    }
+
+    if (scanning) {
+        ReceiptScannerDialog(
+            onScanned = { receipt ->
+                scanning = false
+                scannedReceipt = receipt
+                viewModel.clearSaveError()
+                showAddDialog = true
+            },
+            onDismiss = { scanning = false },
         )
     }
 
@@ -888,6 +922,10 @@ private fun ExpenseDialog(
     saveError: String?,
     onDismiss: () -> Unit,
     onSave: (Expense) -> Unit,
+    /** Ticket leído con el QR de ARCA: completa el monto y usa su fecha. */
+    scanned: ArcaReceipt? = null,
+    /** Si no es null (alta de gasto), se ofrece escanear un ticket desde el formulario. */
+    onScan: (() -> Unit)? = null,
 ) {
     val expenseCategories = categories.ifEmpty {
         listOf(
@@ -915,6 +953,11 @@ private fun ExpenseDialog(
         )
     }
 
+    // Al volver del escáner se completa el monto sin borrar el nombre que ya se había escrito
+    LaunchedEffect(scanned) {
+        if (scanned != null) amountText = scanned.amountPesos.toString()
+    }
+
     val amount = amountText.toDoubleOrNull() ?: 0.0
     val valid = title.isNotBlank() && amount > 0.0
 
@@ -930,7 +973,7 @@ private fun ExpenseDialog(
                 },
                 onClick = {
                     if (!valid || isSaving) return@PixelButton
-                    val defaultDate = today()
+                    val defaultDate = scanned?.date ?: today()
                     // El tipo y la durabilidad ya no se piden: se conservan los de un gasto existente
                     val finalExpense = (initialExpense ?: Expense(amount = amount, spentAt = defaultDate)).copy(
                         title = title.trim(),
@@ -950,11 +993,16 @@ private fun ExpenseDialog(
             PixelTextButton(text = "Cancelar", onClick = onDismiss)
         },
     ) {
+        if (scanned != null) {
+            ScannedReceiptNote(scanned)
+        } else if (onScan != null && initialExpense == null) {
+            ScanTicketButton(onClick = onScan)
+        }
         PixelTextField(
             value = title,
             onValueChange = { title = it },
             label = "Nombre",
-            placeholder = "Ej: Alquiler, Súper...",
+            placeholder = if (scanned != null) "Ej: Coto, Farmacity..." else "Ej: Alquiler, Súper...",
             maxLength = 40,
         )
         PixelAmountField(

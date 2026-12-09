@@ -1,5 +1,9 @@
 package com.example.caprichoapp.feature.shared
 
+import com.example.caprichoapp.feature.receipt.ScannedReceiptNote
+import com.example.caprichoapp.feature.receipt.ScanTicketButton
+import com.example.caprichoapp.feature.receipt.ReceiptScannerDialog
+import com.example.caprichoapp.domain.receipt.ArcaReceipt
 import com.example.caprichoapp.core.designsystem.components.SkeletonList
 import com.example.caprichoapp.core.designsystem.components.PixelTabs
 import com.example.caprichoapp.core.designsystem.components.PixelTab
@@ -86,6 +90,10 @@ fun SharedGroupScreen(
     val currentOnBack by rememberUpdatedState(onNavigateBack)
     var tab by rememberSaveable { mutableStateOf(GroupTab.Expenses) }
     var showOptions by remember { mutableStateOf(false) }
+    // Escaneo del QR de ARCA para cargar un gasto del grupo con la fecha y el total del ticket
+    var scanning by remember { mutableStateOf(false) }
+    var scannedReceipt by remember { mutableStateOf<ArcaReceipt?>(null) }
+    LaunchedEffect(dialog) { if (dialog == SharedGroupDialog.None) scannedReceipt = null }
     val share = rememberTextSharer()
 
     LaunchedEffect(viewModel) { viewModel.left.collect { currentOnBack() } }
@@ -163,12 +171,24 @@ fun SharedGroupScreen(
                 onTabChange = { tab = it },
                 onShareInvite = { share(InviteLinks.shareMessage(state.group.name, state.group.inviteCode)) },
                 onOpen = viewModel::open,
+                onScan = { scanning = true },
             )
         }
     }
 
     val group = success?.group ?: return
     val myUserId = success.myUserId
+
+    if (scanning) {
+        ReceiptScannerDialog(
+            onScanned = { receipt ->
+                scanning = false
+                scannedReceipt = receipt
+                viewModel.open(SharedGroupDialog.AddExpense)
+            },
+            onDismiss = { scanning = false },
+        )
+    }
 
     if (showOptions) {
         PixelSheet(title = group.name, onDismiss = { showOptions = false }) {
@@ -200,7 +220,9 @@ fun SharedGroupScreen(
             peopleCount = group.activeMembers.size,
             busy = busy,
             error = dialogError,
-            onConfirm = viewModel::addExpense,
+            scanned = scannedReceipt,
+            onScan = { scanning = true },
+            onConfirm = { title, cents -> viewModel.addExpense(title, cents, scannedReceipt?.date) },
             onDismiss = viewModel::dismissDialog,
         )
         SharedGroupDialog.AddGoal -> AddSharedGoalDialog(
@@ -278,6 +300,7 @@ private fun GroupContent(
     onTabChange: (GroupTab) -> Unit,
     onShareInvite: () -> Unit,
     onOpen: (SharedGroupDialog) -> Unit,
+    onScan: () -> Unit,
 ) {
     val alone = group.activeMembers.size == 1
     LazyColumn(
@@ -316,13 +339,22 @@ private fun GroupContent(
         when (tab) {
             GroupTab.Expenses -> {
                 item(key = "add-expense") {
-                    PixelButton(
-                        text = "Agregar gasto",
-                        onClick = { onOpen(SharedGroupDialog.AddExpense) },
-                        icon = PixelIcon.Plus,
-                        showArrow = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PixelButton(
+                            text = "Agregar gasto",
+                            onClick = { onOpen(SharedGroupDialog.AddExpense) },
+                            icon = PixelIcon.Plus,
+                            showArrow = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Atajo: escanear el QR de ARCA del ticket
+                        PixelIconButton(
+                            icon = PixelIcon.Camera,
+                            contentDescription = "Escanear ticket",
+                            onClick = onScan,
+                            buttonSize = 52.dp,
+                        )
+                    }
                 }
                 if (group.expenses.isEmpty()) {
                     item(key = "no-expenses") { EmptyHint("Todavía no hay gastos. Cargá lo que pagaste y se reparte solo.") }
@@ -673,9 +705,13 @@ private fun AddExpenseDialog(
     error: String?,
     onConfirm: (title: String, amountCents: Long) -> Unit,
     onDismiss: () -> Unit,
+    scanned: ArcaReceipt? = null,
+    onScan: (() -> Unit)? = null,
 ) {
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
+    // Al volver del escáner se completa el monto sin borrar el nombre
+    LaunchedEffect(scanned) { if (scanned != null) amountText = scanned.amountPesos.toString() }
     val amount = amountText.toLongOrNull() ?: 0L
     val valid = title.isNotBlank() && amount > 0 && !busy
 
@@ -693,11 +729,12 @@ private fun AddExpenseDialog(
             PixelTextButton(text = "Cancelar", onClick = onDismiss)
         },
     ) {
+        if (scanned != null) ScannedReceiptNote(scanned) else if (onScan != null) ScanTicketButton(onClick = onScan)
         PixelTextField(
             value = title,
             onValueChange = { title = it },
             label = "¿Qué pagaste?",
-            placeholder = "Ej: Super, Nafta, Alquiler...",
+            placeholder = if (scanned != null) "Ej: Coto, Farmacity..." else "Ej: Super, Nafta, Alquiler...",
             maxLength = 40,
             capitalization = KeyboardCapitalization.Sentences,
         )

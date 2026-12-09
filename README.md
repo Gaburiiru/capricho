@@ -63,13 +63,14 @@ Este README empezó como el plan del proyecto y se fue actualizando a medida que
 - Guardar el capricho como **gasto** (solo si es al contado) o como **meta**.
 - **Gastos:** alta, edición y baja; resumen contra el sueldo, barra de presupuesto y gráfico de torta por categoría en el detalle.
 - **Filtro de período en Gastos:** flechas para ir al período anterior o siguiente y una hoja con Día, Semana, Mes, Año o un rango elegido en un calendario pixel. Sin filtro se compara contra el sueldo; con filtro se muestra solo lo gastado en ese período.
+- **Escanear el QR de ARCA de un ticket:** desde Gastos o desde un grupo, la cámara lee el QR que ARCA (ex AFIP) obliga a imprimir y el gasto se carga con la fecha y el total; solo falta ponerle nombre. Si se escanea otra cosa, avisa sin romperse.
 - **Gastos compartidos (grupos):** crear un grupo, invitar con link o código, cargar gastos que se reparten en partes iguales, ver quién le debe a quién y saldar, y metas de ahorro grupales con aportes. Tu parte de cada gasto aparece en Gastos y las metas del grupo en Metas, sin copiar datos.
 - **Metas:** alta, edición, baja, "anotar ahorro" y sección de metas cumplidas.
 - **Estrategia de ahorro con IA** (vía Edge Function de Supabase) a partir de una meta.
 - **Pantalla de sin conexión** con detección proactiva y recuperación automática.
 - Tema claro y oscuro con estética de bicho virtual de los 90, mascota pixel art con 11 estados de ánimo.
 - **Experiencia retro:** vibración corta y "blip" de 8 bits al tocar, sonidos de "salió bien" y de "borrado", transiciones a saltos, esqueletos de carga que parpadean y avatar pixel elegible en el perfil.
-- Suite de tests de dominio, ViewModels y utilidades (171 tests en 29 archivos).
+- Suite de tests de dominio, ViewModels y utilidades (176 tests en 30 archivos).
 
 ### 🟡 Hecho a medias
 - **Categorías:** se elige una al guardar un gasto y alimentan el gráfico, pero no hay pantalla para administrarlas ni un gráfico por período.
@@ -220,6 +221,7 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - [x] **Gastos:** alta, edición, baja, resumen contra el sueldo y barra de presupuesto
 - [x] Gráfico de torta por categoría (en el detalle del resumen)
 - [x] Elegir categoría al guardar un gasto
+- [x] Cargar un gasto escaneando el QR de ARCA del ticket (fecha y total; el nombre lo pone el usuario)
 - [x] Filtro de período: Día, Semana, Mes, Año o rango de fechas en un calendario pixel
 - [ ] Marca de **gasto hormiga** vs. **gasto mensual**
 - [ ] Administrar categorías propias
@@ -235,6 +237,7 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - [x] Tu parte de los gastos del grupo aparece en Gastos (filtro Todos / Personales / Compartidos)
 - [x] Las metas de tus grupos aparecen en Metas (filtro Todas / Personales / Compartidas)
 - [x] Salir del grupo; el grupo se borra cuando sale la última persona
+- [x] Cargar un gasto del grupo escaneando el QR de ARCA del ticket
 
 ---
 
@@ -405,6 +408,7 @@ flowchart TD
 | Estética | Fuentes **Silkscreen** y **Departure Mono**, esquinas escalonadas, sombras duras, íconos dibujados a mano |
 | Sonido y vibración | Efectos de 8 bits generados en código y reproducidos con `SoundPool` (Android) / sonidos del sistema (iOS) |
 | Preferencias locales | `multiplatform-settings` (avatar y sonido) |
+| Escaneo de tickets | CameraX + ML Kit Barcode Scanning (Android, sin internet) y AVFoundation (iOS, sin verificar) |
 | Tests | `kotlin.test`, `kotlinx-coroutines-test`, fakes manuales |
 | CI | GitHub Actions |
 
@@ -474,7 +478,7 @@ shared/src/
 │       │   ├── navigation/             # Rutas tipadas, NavHost, pestañas
 │       │   ├── network/                # ConnectivityMonitor, ReconnectEffect
 │       │   ├── invite/                 # Links de invitación a grupos
-│       │   ├── platform/               # Compartir texto, vibración y sonidos (expect/actual)
+│       │   ├── platform/               # Compartir texto, vibración, sonidos y cámara (expect/actual)
 │       │   ├── prefs/                  # Preferencias del teléfono (avatar, sonido)
 │       │   └── util/                   # Formato de montos, teclado numérico, fecha
 │       ├── domain/
@@ -493,7 +497,7 @@ shared/src/
 │           ├── goals/    strategy/
 │           ├── shared/                   # pestaña "Compartidos" y pantalla de cada grupo
 │           ├── profile/  offline/
-├── commonTest/                         # 171 tests (dominio, ViewModels, red, utilidades, design system)
+├── commonTest/                         # 176 tests (dominio, ViewModels, red, utilidades, design system)
 ├── androidMain/                        # PlatformBackHandler (Android)
 ├── iosMain/                            # MainViewController + PlatformBackHandler (iOS)
 └── androidHostTest/ · iosTest/         # Vacías
@@ -792,7 +796,7 @@ Cosas que sé que están así y que no quise esconder:
 
 Fuera del alcance del challenge, pero **contempladas en el diseño de datos**:
 
-- **Cargar un gasto escaneando el QR de ARCA del ticket:** el QR trae la fecha, el total y el CUIT del comercio; el usuario completa el nombre.
+- **Detalle de productos del ticket** (con OCR o IA a partir de una foto) y nombre del comercio a partir del CUIT: el QR de ARCA solo trae fecha, total y CUIT.
 - **Gastos compartidos con reparto desigual** (por porcentaje o por monto) y una parte "tipo red social" con amigos.
 - **Cerrar lo que quedó a medias:** gasto hormiga/mensual, login con Google, "otra" cantidad de cuotas, atraso en meses de una meta.
 - **Vincular la cuenta anónima a un correo** para no perder datos.
