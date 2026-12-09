@@ -60,6 +60,32 @@ enum class PixelIcon(val rows: List<String>) {
             "XXXXXXXXX",
         ),
     ),
+    /** Dos personas: pestaña Compartidos. */
+    Shared(
+        listOf(
+            ".XX...XX.",
+            "XXXX.XXXX",
+            "XXXX.XXXX",
+            ".XX...XX.",
+            ".........",
+            ".XXX.XXX.",
+            "XXXXXXXXX",
+            "XXXXXXXXX",
+            "XXXXXXXXX",
+        ),
+    ),
+    /** Controles deslizantes: abrir filtros. */
+    Filter(
+        listOf(
+            ".XX......",
+            "XXXXXXXXX",
+            ".XX......",
+            ".........",
+            "......XX.",
+            "XXXXXXXXX",
+            "......XX.",
+        ),
+    ),
     Heart(
         listOf(
             ".XX.XX.",
@@ -113,6 +139,93 @@ enum class PixelIcon(val rows: List<String>) {
             ".X..X...X.X",
             "..X.......X",
             "...XXXXXXXX",
+        ),
+    ),
+    /** Flecha circular hacia atrás: volver al período actual (no borra nada). */
+    Reset(
+        listOf(
+            "..X......",
+            ".XXXXXX..",
+            "XXX....X.",
+            ".X......X",
+            "........X",
+            "X.......X",
+            "X.......X",
+            ".X.....X.",
+            "..XXXXX..",
+        ),
+    ),
+    /** Tres puntitos: menú de opciones. */
+    More(
+        listOf(
+            "...XX...",
+            "...XX...",
+            "........",
+            "...XX...",
+            "...XX...",
+            "........",
+            "...XX...",
+            "...XX...",
+        ),
+    ),
+    /** Compartir: flecha que sale de una caja. */
+    Share(
+        listOf(
+            "....X....",
+            "...XXX...",
+            "..X.X.X..",
+            "....X....",
+            "....X....",
+            "X...X...X",
+            "X.......X",
+            "X.......X",
+            "XXXXXXXXX",
+        ),
+    ),
+    /** Salir: puerta con una flecha hacia afuera. */
+    Exit(
+        listOf(
+            "XXXXX....",
+            "X.....X..",
+            "X......X.",
+            "X.XXXXXXX",
+            "X......X.",
+            "X.....X..",
+            "XXXXX....",
+        ),
+    ),
+    SoundOn(
+        listOf(
+            "...X.....",
+            "..XX...X.",
+            "XXXX.X..X",
+            "XXXX.X..X",
+            "XXXX.X..X",
+            "..XX...X.",
+            "...X.....",
+        ),
+    ),
+    SoundOff(
+        listOf(
+            "...X.....",
+            "..XX.....",
+            "XXXX.X.X.",
+            "XXXX..X..",
+            "XXXX.X.X.",
+            "..XX.....",
+            "...X.....",
+        ),
+    ),
+    /** Tarjeta con un código: unirse a un grupo con su código. */
+    Code(
+        listOf(
+            "XXXXXXXXX",
+            "X.......X",
+            "X.X.X.X.X",
+            "X.......X",
+            "X.X.X.X.X",
+            "X.......X",
+            "XXXXXXXXX",
         ),
     ),
     Trash(

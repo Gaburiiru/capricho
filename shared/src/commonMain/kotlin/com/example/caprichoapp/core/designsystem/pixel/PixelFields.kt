@@ -1,5 +1,6 @@
 package com.example.caprichoapp.core.designsystem.pixel
 
+import com.example.caprichoapp.core.platform.LocalClickFeedback
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -223,6 +224,7 @@ fun PixelChip(
     val focusManager = LocalFocusManager.current
     val colors = MaterialTheme.colorScheme
     val shape = remember { PixelCutShape(2.dp) }
+    val feedback = LocalClickFeedback.current
 
     Box(
         modifier = modifier
@@ -236,6 +238,7 @@ fun PixelChip(
                 onClick = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
+                    feedback.tick()
                     onClick()
                 },
             )

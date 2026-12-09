@@ -1,0 +1,34 @@
+package com.example.caprichoapp.domain.repository
+
+import com.example.caprichoapp.domain.model.InvitePreview
+import com.example.caprichoapp.domain.model.SharedGroup
+
+/** Grupos compartidos del usuario actual. Los montos van en centavos. */
+interface SharedGroupRepository {
+    /** Id del usuario con sesión, para saber cuáles son "mis" gastos y saldos. */
+    fun currentUserId(): String?
+
+    suspend fun getGroups(): Result<List<SharedGroup>>
+    suspend fun getGroup(groupId: String): Result<SharedGroup>
+
+    /** Crea el grupo con el usuario actual como primer miembro. Devuelve el id. */
+    suspend fun createGroup(name: String): Result<String>
+
+    /** A qué grupo lleva un código; null si el código no existe. */
+    suspend fun previewInvite(code: String): Result<InvitePreview?>
+
+    /** Se suma al grupo del código. Devuelve el id del grupo. */
+    suspend fun joinGroup(code: String): Result<String>
+    suspend fun leaveGroup(groupId: String): Result<Unit>
+
+    /** Gasto pagado por el usuario actual, repartido entre todos los miembros activos. */
+    suspend fun addExpense(groupId: String, title: String, amountCents: Long): Result<Unit>
+
+    /** El usuario actual le pagó [amountCents] a [toUserId] para saldar cuentas. */
+    suspend fun settleUp(groupId: String, toUserId: String, amountCents: Long): Result<Unit>
+    suspend fun deleteExpense(expenseId: String): Result<Unit>
+
+    suspend fun addGoal(groupId: String, title: String, targetCents: Long): Result<Unit>
+    suspend fun deleteGoal(goalId: String): Result<Unit>
+    suspend fun contribute(goalId: String, amountCents: Long): Result<Unit>
+}

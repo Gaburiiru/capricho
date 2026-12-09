@@ -1,5 +1,6 @@
 package com.example.caprichoapp.core.designsystem.pixel
 
+import com.example.caprichoapp.core.platform.LocalClickFeedback
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -116,6 +117,7 @@ private fun KeypadButton(
     val contentColor = if (isActionKey) colors.onSecondaryContainer else colors.onSurface
     val shadowColor = if (isDarkTheme()) colors.outline.copy(alpha = 0.5f) else colors.outlineVariant
 
+    val feedback = LocalClickFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateDpAsState(if (pressed) 3.dp else 0.dp, tween(50), label = "keyPress")
@@ -147,7 +149,7 @@ private fun KeypadButton(
                     interactionSource = interaction,
                     indication = null,
                     role = Role.Button,
-                    onClick = onClick,
+                    onClick = { feedback.tick(); onClick() },
                 ),
             contentAlignment = Alignment.Center,
         ) {

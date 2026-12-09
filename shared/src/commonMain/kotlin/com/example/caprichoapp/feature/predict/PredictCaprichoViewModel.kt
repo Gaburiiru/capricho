@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.predict
 
+import com.example.caprichoapp.core.platform.AppSounds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.caprichoapp.core.util.appendAmountDigit
@@ -134,6 +135,7 @@ class PredictCaprichoViewModel(
             _state.update { it.copy(isSavingExpense = true, expenseSaveError = null) }
             expenseRepository.addExpense(expense)
                 .onSuccess {
+                    AppSounds.success()
                     _state.update {
                         it.copy(
                             isSavingExpense = false,
@@ -169,6 +171,7 @@ class PredictCaprichoViewModel(
             _state.update { it.copy(isSavingGoal = true, goalSaveError = null) }
             goalRepository.addGoal(goal)
                 .onSuccess {
+                    AppSounds.success()
                     _state.update {
                         it.copy(
                             isSavingGoal = false,

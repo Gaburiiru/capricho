@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.goals
 
+import com.example.caprichoapp.core.platform.AppSounds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.caprichoapp.domain.model.Durability
@@ -7,6 +8,9 @@ import com.example.caprichoapp.domain.model.Goal
 import com.example.caprichoapp.domain.model.GoalStatus
 import com.example.caprichoapp.domain.repository.GoalRepository
 import com.example.caprichoapp.domain.repository.StrategyRepository
+import com.example.caprichoapp.domain.repository.SharedGroupRepository
+import com.example.caprichoapp.domain.model.GroupGoal
+import com.example.caprichoapp.domain.model.goalsFor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +19,21 @@ import kotlinx.coroutines.launch
 class GoalsViewModel(
     private val goalRepository: GoalRepository,
     private val strategyRepository: StrategyRepository,
+    /** Para mostrar las metas de mis grupos. Null en los tests que no la usan. */
+    private val sharedGroupRepository: SharedGroupRepository? = null,
 ) : ViewModel() {
+
+    /** Metas de mis grupos (se muestran con la etiqueta "Compartida"). */
+    private val _groupGoals = MutableStateFlow<List<GroupGoal>>(emptyList())
+    val groupGoals: StateFlow<List<GroupGoal>> = _groupGoals.asStateFlow()
+
+    private val _source = MutableStateFlow(GoalSource.ALL)
+    val source: StateFlow<GoalSource> = _source.asStateFlow()
+
+    fun setSource(source: GoalSource) {
+        _source.value = source
+    }
+
 
     private val _uiState = MutableStateFlow<GoalsUiState>(GoalsUiState.Loading)
     val uiState: StateFlow<GoalsUiState> = _uiState.asStateFlow()
@@ -40,6 +58,7 @@ class GoalsViewModel(
     }
 
     fun loadGoals() {
+        loadGroupGoals()
         viewModelScope.launch {
             _uiState.value = GoalsUiState.Loading
             goalRepository.getGoals()
@@ -53,6 +72,15 @@ class GoalsViewModel(
                     _uiState.value = GoalsUiState.Error(error.message ?: "Error al cargar las metas")
                     _canGenerateStrategy.value = false
                 }
+        }
+    }
+
+    /** Lo compartido es un agregado: si falla, se muestran igual las metas personales. */
+    private fun loadGroupGoals() {
+        val repo = sharedGroupRepository ?: return
+        val myId = repo.currentUserId() ?: return
+        viewModelScope.launch {
+            repo.getGroups().onSuccess { groups -> _groupGoals.value = groups.goalsFor(myId) }
         }
     }
 
@@ -105,6 +133,7 @@ class GoalsViewModel(
             val updatedGoal = goal.withEdits(title, targetAmount, installments, durability)
             goalRepository.updateGoal(updatedGoal)
                 .onSuccess {
+                    AppSounds.success()
                     _goalToEdit.value = null
                     if (_selectedGoalForDetail.value?.id == updatedGoal.id) {
                         _selectedGoalForDetail.value = updatedGoal
@@ -126,6 +155,7 @@ class GoalsViewModel(
             )
             goalRepository.addGoal(goal)
                 .onSuccess {
+                    AppSounds.success()
                     _showAddDialog.value = false
                     loadGoals()
                 }
@@ -143,6 +173,7 @@ class GoalsViewModel(
             )
             goalRepository.updateGoal(updatedGoal)
                 .onSuccess {
+                    AppSounds.success()
                     _selectedGoalForDetail.value = updatedGoal
                     loadGoals()
                 }
@@ -154,6 +185,7 @@ class GoalsViewModel(
         viewModelScope.launch {
             goalRepository.deleteGoal(target.id)
                 .onSuccess {
+                    AppSounds.delete()
                     _goalToDelete.value = null
                     if (_selectedGoalForDetail.value?.id == target.id) {
                         _selectedGoalForDetail.value = null

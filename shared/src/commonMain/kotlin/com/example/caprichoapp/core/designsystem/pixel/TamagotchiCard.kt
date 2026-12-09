@@ -91,6 +91,9 @@ fun TamagotchiCard(
                     .fillMaxWidth()
                     .background(lcdBg, screenShape)
                     .border(3.dp, lcdBorder, screenShape)
+                    // Recorta el sombreado de "apagada" y las líneas a la forma de la pantalla:
+                    // sin esto el oscurecido era un rectángulo y asomaba en las esquinas redondeadas
+                    .clip(screenShape)
                     .drawWithContent {
                         drawContent()
                         if (isPoweredOn) {

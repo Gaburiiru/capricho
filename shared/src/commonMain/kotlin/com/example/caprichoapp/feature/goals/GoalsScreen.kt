@@ -1,5 +1,9 @@
 package com.example.caprichoapp.feature.goals
 
+import com.example.caprichoapp.core.designsystem.components.SkeletonList
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.caprichoapp.core.designsystem.components.SharedGroupLabel
+import com.example.caprichoapp.core.designsystem.components.AddButton
 import com.example.caprichoapp.core.designsystem.Spacing
 import com.example.caprichoapp.core.designsystem.components.MascotMessageState
 import androidx.compose.animation.core.animateFloatAsState
@@ -67,6 +71,7 @@ import com.example.caprichoapp.core.util.formatThousands
 import com.example.caprichoapp.core.util.plusAmount
 import com.example.caprichoapp.domain.model.Durability
 import com.example.caprichoapp.domain.model.Goal
+import com.example.caprichoapp.domain.model.GroupGoal
 import org.koin.compose.viewmodel.koinViewModel
 
 private fun Durability.shortLabel() = when (this) {
@@ -81,6 +86,7 @@ private fun installmentsLabel(count: Int) = if (count > 1) "$count cuotas" else 
 fun GoalsScreen(
     viewModel: GoalsViewModel = koinViewModel(),
     onOpenStrategy: (String) -> Unit = {},
+    onOpenGroup: (String) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showAddDialog by viewModel.showAddDialog.collectAsStateWithLifecycle()
@@ -89,6 +95,8 @@ fun GoalsScreen(
     val goalToEdit by viewModel.goalToEdit.collectAsStateWithLifecycle()
     var achievedExpanded by rememberSaveable { mutableStateOf(false) }
     val canGenerateStrategy by viewModel.canGenerateStrategy.collectAsStateWithLifecycle()
+    val groupGoals by viewModel.groupGoals.collectAsStateWithLifecycle()
+    val source by viewModel.source.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.loadGoals()
@@ -121,25 +129,34 @@ fun GoalsScreen(
                 )
             }
             Spacer(Modifier.size(12.dp))
-            PixelButton(
-                text = "Nueva",
+            // Sin metas ya está el botón grande de "Crear mi primera meta"
+            val currentState = uiState
+            AddButton(
+                contentDescription = "Nueva meta",
                 onClick = viewModel::onAddGoalClick,
-                size = PixelButtonSize.Compact,
-                icon = PixelIcon.Plus,
+                visible = currentState is GoalsUiState.Success &&
+                    (currentState.goals.isNotEmpty() || groupGoals.isNotEmpty()),
             )
+        }
+
+        // Personales / Compartidas: solo si hay metas de algún grupo
+        if (groupGoals.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GoalSource.entries.forEach { option ->
+                    PixelChip(
+                        text = option.label,
+                        selected = source == option,
+                        onClick = { viewModel.setSource(option) },
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(Spacing.HeaderToContent))
 
         when (val state = uiState) {
-            is GoalsUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
-            }
+            is GoalsUiState.Loading -> SkeletonList(rows = 3)
 
             is GoalsUiState.Error -> {
                 Box(
@@ -164,17 +181,38 @@ fun GoalsScreen(
             }
 
             is GoalsUiState.Success -> {
-                if (state.goals.isEmpty()) {
+                val showPersonal = source != GoalSource.SHARED
+                val shownGroupGoals = if (source == GoalSource.PERSONAL) emptyList() else groupGoals
+                if (state.goals.isEmpty() && groupGoals.isEmpty()) {
                     EmptyGoalsContent(onAddClick = viewModel::onAddGoalClick)
                 } else {
                     // Con metas en curso, las cumplidas quedan plegadas para dar lugar a lo pendiente;
                     // si no hay ninguna en curso se muestran siempre.
-                    val showAchieved = achievedExpanded || state.inProgress.isEmpty()
+                    val inProgress = if (showPersonal) state.inProgress else emptyList()
+                    val achieved = if (showPersonal) state.achieved else emptyList()
+                    val showAchieved = achievedExpanded || inProgress.isEmpty()
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(Spacing.Section),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(state.inProgress, key = { it.id }) { goal ->
+                        if (showPersonal && state.goals.isEmpty()) {
+                            item(key = "no-personal") {
+                                Text(
+                                    text = "No tenés metas personales. Creá una con \"Nueva\".",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        // Las metas de los grupos van primero en "Compartidas" y al final en "Todas"
+                        if (source == GoalSource.SHARED) {
+                            items(shownGroupGoals, key = { "g-" + it.goal.id }) { item ->
+                                GroupGoalCard(item = item, onClick = { onOpenGroup(item.groupId) })
+                            }
+                        }
+                        items(inProgress, key = { it.id }) { goal ->
                             GoalCard(
                                 goal = goal,
                                 onClick = { viewModel.onGoalClick(goal) },
@@ -182,17 +220,23 @@ fun GoalsScreen(
                                 onDeleteClick = { viewModel.onRequestDeleteGoal(goal) },
                             )
                         }
-                        if (state.achieved.isNotEmpty()) {
+                        if (source == GoalSource.ALL && shownGroupGoals.isNotEmpty()) {
+                            item(key = "group-header") { SectionDivider("DE TUS GRUPOS (${shownGroupGoals.size})") }
+                            items(shownGroupGoals, key = { "g-" + it.goal.id }) { item ->
+                                GroupGoalCard(item = item, onClick = { onOpenGroup(item.groupId) })
+                            }
+                        }
+                        if (achieved.isNotEmpty()) {
                             item(key = "achieved-header") {
                                 AchievedSectionHeader(
-                                    count = state.achieved.size,
+                                    count = achieved.size,
                                     expanded = showAchieved,
-                                    canToggle = state.inProgress.isNotEmpty(),
+                                    canToggle = inProgress.isNotEmpty(),
                                     onToggle = { achievedExpanded = !achievedExpanded },
                                 )
                             }
                             if (showAchieved) {
-                                items(state.achieved, key = { it.id }) { goal ->
+                                items(achieved, key = { it.id }) { goal ->
                                     GoalCard(
                                         goal = goal,
                                         onClick = { viewModel.onGoalClick(goal) },
@@ -273,6 +317,78 @@ private fun EmptyGoalsContent(onAddClick: () -> Unit) {
     )
 }
 
+/** Línea divisoria con un título, para separar las metas de los grupos. */
+@Composable
+private fun SectionDivider(title: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.weight(1f).height(2.dp).background(colors.outlineVariant))
+        Text(text = title, style = CaprichoTheme.pixelText.tag.copy(fontSize = 11.sp), color = colors.secondary)
+        Box(Modifier.weight(1f).height(2.dp).background(colors.outlineVariant))
+    }
+}
+
+/**
+ * Meta de un grupo: se ve el progreso de todos y cuánto puse yo. Se maneja desde el grupo
+ * (aportar, borrar), así que tocarla abre el grupo.
+ */
+@Composable
+private fun GroupGoalCard(item: GroupGoal, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = remember { PixelCutShape(3.dp) }
+    val goal = item.goal
+    fun pesos(cents: Long) = "$" + ((cents + 50) / 100).formatThousands()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceContainerHigh, shape)
+            .border(2.dp, colors.outlineVariant, shape)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = goal.title.uppercase(),
+            style = CaprichoTheme.pixelText.title.copy(fontSize = 16.sp, lineHeight = 22.sp),
+            color = colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        SharedGroupLabel(item.groupName)
+        PixelProgressBar(
+            progress = goal.progress,
+            color = if (goal.isAchieved) CaprichoTheme.impact.good else colors.primary,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${pesos(goal.savedCents)} de ${pesos(goal.targetCents)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            Text(
+                text = if (goal.isAchieved) "¡ALCANZADA!" else "Falta ${pesos(goal.remainingCents)}",
+                style = if (goal.isAchieved) CaprichoTheme.pixelText.tag else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (goal.isAchieved) CaprichoTheme.impact.good else colors.onSurface,
+            )
+        }
+        Text(
+            text = if (item.myCents > 0) "Vos pusiste ${pesos(item.myCents)}" else "Todavía no aportaste",
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = colors.primary,
+        )
+    }
+}
+
 /** Línea divisoria con el título de la sección de metas cumplidas; tocarla la despliega o la pliega. */
 @Composable
 private fun AchievedSectionHeader(
@@ -344,6 +460,7 @@ private fun GoalCard(
                     style = CaprichoTheme.pixelText.title.copy(fontSize = 16.sp, lineHeight = 22.sp),
                     color = colors.onSurface,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 // FlowRow: si las etiquetas no entran en una línea (pantallas chicas), pasan a la
                 // siguiente en vez de cortarse
@@ -518,6 +635,7 @@ private fun GoalDetailDialog(
                     style = CaprichoTheme.pixelText.display.copy(fontSize = 26.sp, lineHeight = 32.sp),
                     color = colors.onSurface,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             PixelProgressBar(
