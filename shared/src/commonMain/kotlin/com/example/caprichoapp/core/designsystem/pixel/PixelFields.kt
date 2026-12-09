@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +35,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -76,6 +79,9 @@ fun PixelTextField(
     val colors = MaterialTheme.colorScheme
     val shape = remember { PixelCutShape(3.dp) }
     var focused by remember { mutableStateOf(false) }
+    // El ojito: arranca oculta y se puede mirar lo que se escribió
+    var showPassword by remember { mutableStateOf(false) }
+    val hidden = isPassword && !showPassword
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(label, focused)
@@ -83,7 +89,7 @@ fun PixelTextField(
             value = value,
             onValueChange = { if (it.length <= maxLength) onValueChange(it) },
             singleLine = true,
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = KeyboardOptions(
@@ -99,15 +105,39 @@ fun PixelTextField(
                 .heightIn(min = 52.dp)
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.onSurfaceVariant.copy(alpha = 0.6f),
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
+                        }
+                        inner()
                     }
-                    inner()
+                    if (isPassword) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .size(width = 36.dp, height = 24.dp)
+                                .clip(shape)
+                                .clickable(
+                                    onClickLabel = if (showPassword) "Ocultar contraseña" else "Mostrar contraseña",
+                                    role = Role.Button,
+                                ) { showPassword = !showPassword }
+                                .semantics {
+                                    contentDescription = if (showPassword) "Ocultar contraseña" else "Mostrar contraseña"
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PixelIconImage(
+                                icon = if (showPassword) PixelIcon.EyeOff else PixelIcon.Eye,
+                                tint = if (showPassword) colors.primary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(width = 22.dp, height = 17.dp),
+                            )
+                        }
+                    }
                 }
             },
         )

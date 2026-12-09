@@ -1,5 +1,6 @@
 package com.example.caprichoapp.domain.repository
 
+import com.example.caprichoapp.domain.auth.RecoveryLink
 import kotlinx.coroutines.flow.Flow
 
 sealed interface AuthState {
@@ -53,4 +54,16 @@ interface AuthRepository {
      */
     suspend fun saveTemporaryAccount(email: String, password: String): Result<SaveAccountOutcome> =
         Result.failure(UnsupportedOperationException())
+
+    /**
+     * Manda el correo para elegir otra contraseña. Supabase no dice si el correo tiene cuenta
+     * (para no revelarlo): sale bien igual y el correo solo llega si la cuenta existe.
+     */
+    suspend fun sendPasswordReset(email: String): Result<Unit> = Result.failure(UnsupportedOperationException())
+
+    /** Inicia la sesión que trae el link del correo de recuperación. */
+    suspend fun openRecoverySession(link: RecoveryLink): Result<Unit> = Result.failure(UnsupportedOperationException())
+
+    /** Cambia la contraseña de la sesión actual. */
+    suspend fun updatePassword(password: String): Result<Unit> = Result.failure(UnsupportedOperationException())
 }

@@ -70,7 +70,7 @@ Este README empezó como el plan del proyecto y se fue actualizando a medida que
 - **Pantalla de sin conexión** con detección proactiva y recuperación automática.
 - Tema claro y oscuro con estética de bicho virtual de los 90, mascota pixel art con 11 estados de ánimo.
 - **Experiencia retro:** vibración corta y "blip" de 8 bits al tocar, sonidos de "salió bien" y de "borrado", transiciones a saltos, esqueletos de carga que parpadean y avatar pixel elegible en el perfil.
-- Suite de tests de dominio, ViewModels y utilidades (185 tests en 31 archivos).
+- Suite de tests de dominio, ViewModels y utilidades (199 tests en 33 archivos).
 
 ### 🟡 Hecho a medias
 - **Categorías:** se elige una al guardar un gasto y alimentan el gráfico, pero no hay pantalla para administrarlas ni un gráfico por período.
@@ -228,6 +228,8 @@ La idea conecta con el producto: igual que el Tamagotchi, Capi **depende de cóm
 - [x] **Metas:** alta, edición, baja, "anotar ahorro", sección de cumplidas
 - [x] **Perfil:** edición de nombre, apodo y sueldo; avatar pixel; interruptor de sonido; cerrar sesión
 - [x] Guardar una cuenta temporal con correo y contraseña sin perder los datos (y aviso antes de cerrar sesión si es temporal)
+- [x] Ingresar es la primera opción al tocar "Iniciar sesión" (crear cuenta queda como segunda) y los campos de contraseña tienen un ojito para ver lo que se escribe
+- [x] Recuperar la contraseña por correo: "¿Olvidaste tu contraseña?" en Ingresar manda un link que abre la app (`capricho://reset-password`) para elegir una nueva. Requiere agregar `capricho://reset-password` en Supabase → Authentication → URL Configuration → Redirect URLs. Con el correo que trae Supabase solo llegan mails a los integrantes del proyecto; para usuarios reales hace falta un SMTP propio con dominio.
 
 ### Gastos compartidos
 - [x] Crear un grupo o unirse con un código de 6 caracteres
@@ -503,7 +505,7 @@ shared/src/
 │           ├── goals/    strategy/
 │           ├── shared/                   # pestaña "Compartidos" y pantalla de cada grupo
 │           ├── profile/  offline/
-├── commonTest/                         # 185 tests (dominio, ViewModels, red, utilidades, design system)
+├── commonTest/                         # 199 tests (dominio, ViewModels, red, utilidades, design system)
 ├── androidMain/                        # PlatformBackHandler (Android)
 ├── iosMain/                            # MainViewController + PlatformBackHandler (iOS)
 └── androidHostTest/ · iosTest/         # Vacías

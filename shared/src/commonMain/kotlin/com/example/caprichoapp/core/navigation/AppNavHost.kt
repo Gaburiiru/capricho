@@ -24,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.caprichoapp.core.designsystem.pixel.PixelBottomBar
 import com.example.caprichoapp.core.invite.InviteInbox
+import com.example.caprichoapp.feature.auth.PasswordRecoveryHost
 import com.example.caprichoapp.core.network.ConnectivityMonitor
 import com.example.caprichoapp.feature.auth.AccountScreen
 import com.example.caprichoapp.feature.auth.LoginScreen
@@ -257,6 +258,9 @@ fun AppNavHost(
         AnimatedVisibility(visible = showOffline, enter = fadeIn(), exit = fadeOut()) {
             OfflineScreen()
         }
+
+        // Link del correo "Olvidé mi contraseña": pide la nueva encima de la pantalla que toque
+        PasswordRecoveryHost()
     }
 }
 

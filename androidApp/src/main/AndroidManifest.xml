@@ -32,6 +32,15 @@
 
                 <data android:scheme="capricho" android:host="join" />
             </intent-filter>
+            <!-- Link del correo "Olvidé mi contraseña": Supabase vuelve con capricho://reset-password -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="capricho" android:host="reset-password" />
+            </intent-filter>
         </activity>
     </application>
     <uses-permission android:name="android.permission.INTERNET"

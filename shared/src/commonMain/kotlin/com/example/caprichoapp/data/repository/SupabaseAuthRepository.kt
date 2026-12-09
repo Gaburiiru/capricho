@@ -7,7 +7,10 @@ import com.example.caprichoapp.domain.repository.AuthRepository
 import com.example.caprichoapp.domain.repository.AuthState
 import com.example.caprichoapp.domain.repository.SignUpOutcome
 import io.github.jan.supabase.SupabaseClient
+import com.example.caprichoapp.domain.auth.RecoveryLink
+import com.example.caprichoapp.domain.auth.RecoveryLinks
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.parseSessionFromFragment
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
@@ -77,5 +80,31 @@ class SupabaseAuthRepository(
             } else {
                 SaveAccountOutcome.EMAIL_CONFIRMATION_REQUIRED
             }
+        }
+
+    override suspend fun sendPasswordReset(email: String): Result<Unit> =
+        runCatchingCancellable { supabase.auth.resetPasswordForEmail(email, redirectUrl = RecoveryLinks.REDIRECT_URL) }
+
+    override suspend fun openRecoverySession(link: RecoveryLink): Result<Unit> =
+        runCatchingCancellable {
+            // Si la app recién arranca, primero termina de cargar la sesión guardada; si no, esa
+            // carga podría pisar la de recuperación
+            supabase.auth.awaitInitialization()
+            when (link) {
+                is RecoveryLink.Code -> supabase.auth.exchangeCodeForSession(link.code)
+                is RecoveryLink.Tokens -> {
+                    val session = supabase.auth.parseSessionFromFragment(link.fragment)
+                    val user = supabase.auth.retrieveUser(session.accessToken)
+                    supabase.auth.importSession(session.copy(user = user))
+                }
+                is RecoveryLink.Failed -> error(if (link.expired) "otp_expired" else "recovery_link_invalid")
+            }
+            Unit
+        }
+
+    override suspend fun updatePassword(password: String): Result<Unit> =
+        runCatchingCancellable {
+            supabase.auth.updateUser { this.password = password }
+            Unit
         }
 }
