@@ -1,5 +1,6 @@
 package com.example.caprichoapp.feature.shared
 
+import kotlinx.datetime.LocalDate
 import com.example.caprichoapp.core.platform.Sfx
 import com.example.caprichoapp.core.platform.AppSounds
 import androidx.lifecycle.ViewModel
@@ -90,9 +91,9 @@ class SharedGroupViewModel(
         _dialogError.value = null
     }
 
-    fun addExpense(title: String, amountCents: Long) {
+    fun addExpense(title: String, amountCents: Long, spentAt: LocalDate? = null) {
         if (title.isBlank() || amountCents <= 0) return
-        runAction("No se pudo guardar el gasto") { repository.addExpense(groupId, title, amountCents) }
+        runAction("No se pudo guardar el gasto") { repository.addExpense(groupId, title, amountCents, spentAt) }
     }
 
     fun settle(transfer: Transfer) {

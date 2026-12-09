@@ -1,5 +1,6 @@
 package com.example.caprichoapp.domain.repository
 
+import kotlinx.datetime.LocalDate
 import com.example.caprichoapp.domain.model.InvitePreview
 import com.example.caprichoapp.domain.model.SharedGroup
 
@@ -22,7 +23,8 @@ interface SharedGroupRepository {
     suspend fun leaveGroup(groupId: String): Result<Unit>
 
     /** Gasto pagado por el usuario actual, repartido entre todos los miembros activos. */
-    suspend fun addExpense(groupId: String, title: String, amountCents: Long): Result<Unit>
+    /** [spentAt] es la fecha del gasto; null = hoy. */
+    suspend fun addExpense(groupId: String, title: String, amountCents: Long, spentAt: LocalDate? = null): Result<Unit>
 
     /** El usuario actual le pagó [amountCents] a [toUserId] para saldar cuentas. */
     suspend fun settleUp(groupId: String, toUserId: String, amountCents: Long): Result<Unit>

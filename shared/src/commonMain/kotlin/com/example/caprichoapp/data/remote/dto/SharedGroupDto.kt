@@ -73,6 +73,8 @@ data class NewSharedExpenseDto(
     val amount: Double,
     @SerialName("split_among") val splitAmong: List<String>?,
     @SerialName("is_settlement") val isSettlement: Boolean,
+    /** "2026-12-05": la fecha del gasto (la del ticket si se escaneó). */
+    @SerialName("spent_at") val spentAt: String,
 )
 
 @Serializable

@@ -1,4 +1,6 @@
 [versions]
+camerax = "1.4.2"
+mlkitBarcode = "17.3.0"
 agp = "9.4.1"
 android-compileSdk = "37"
 android-minSdk = "30"
@@ -23,6 +25,10 @@ navigation = "2.9.2"
 kotlinx-coroutines = "1.11.0"
 
 [libraries]
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }

@@ -228,6 +228,32 @@ enum class PixelIcon(val rows: List<String>) {
             "XXXXXXXXX",
         ),
     ),
+    /** Cámara: escanear un ticket. */
+    Camera(
+        listOf(
+            "..XXX....",
+            "XXXXXXXXX",
+            "X..XXX..X",
+            "X.X...X.X",
+            "X.X...X.X",
+            "X..XXX..X",
+            "XXXXXXXXX",
+        ),
+    ),
+    /** Código QR. */
+    Qr(
+        listOf(
+            "XXX.X.XXX",
+            "X.X...X.X",
+            "XXX.X.XXX",
+            "....X....",
+            "X.XXX.X.X",
+            ".........",
+            "XXX.X.X..",
+            "X.X..XX.X",
+            "XXX.X.XXX",
+        ),
+    ),
     Trash(
         listOf(
             "..XXXXX..",
