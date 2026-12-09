@@ -16,6 +16,7 @@ data class SharedGroupDto(
     val id: String,
     val name: String,
     @SerialName("invite_code") val inviteCode: String,
+    @SerialName("created_by") val createdBy: String? = null,
     @SerialName("group_members") val members: List<GroupMemberDto> = emptyList(),
     @SerialName("shared_expenses") val expenses: List<SharedExpenseDto> = emptyList(),
     @SerialName("shared_goals") val goals: List<SharedGoalDto> = emptyList(),
@@ -26,6 +27,7 @@ data class GroupMemberDto(
     @SerialName("user_id") val userId: String,
     @SerialName("display_name") val displayName: String,
     @SerialName("left_at") val leftAt: String? = null,
+    @SerialName("share_percent") val sharePercent: Int? = null,
 )
 
 @Serializable

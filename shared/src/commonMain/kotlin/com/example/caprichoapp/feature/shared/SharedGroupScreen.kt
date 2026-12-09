@@ -1,5 +1,20 @@
 package com.example.caprichoapp.feature.shared
 
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import kotlinx.datetime.LocalDate
+import com.example.caprichoapp.core.util.today
+import com.example.caprichoapp.domain.model.PeriodKind
+import com.example.caprichoapp.domain.model.PeriodFilter
+import com.example.caprichoapp.core.designsystem.components.PeriodSheet
+import com.example.caprichoapp.core.designsystem.components.PeriodBar
 import com.example.caprichoapp.feature.receipt.ScannedReceiptNote
 import com.example.caprichoapp.feature.receipt.ScanTicketButton
 import com.example.caprichoapp.feature.receipt.ReceiptScannerDialog
@@ -77,6 +92,9 @@ import org.koin.core.parameter.parametersOf
 private enum class GroupTab { Expenses, Goals }
 
 /** Detalle de un grupo: saldos, quién le debe a quién, invitación, gastos y metas. */
+/** Cada cuánto se trae lo último del grupo mientras la pantalla está abierta. */
+private const val GROUP_REFRESH_MS = 15_000L
+
 @Composable
 fun SharedGroupScreen(
     groupId: String,
@@ -90,6 +108,10 @@ fun SharedGroupScreen(
     val currentOnBack by rememberUpdatedState(onNavigateBack)
     var tab by rememberSaveable { mutableStateOf(GroupTab.Expenses) }
     var showOptions by remember { mutableStateOf(false) }
+    // Filtro de período de los gastos (como en Gastos). Los saldos siempre son de todo el historial.
+    val todayDate = remember { today() }
+    var period by remember { mutableStateOf(PeriodFilter.of(PeriodKind.MONTH, todayDate)) }
+    var showPeriodSheet by remember { mutableStateOf(false) }
     // Escaneo del QR de ARCA para cargar un gasto del grupo con la fecha y el total del ticket
     var scanning by remember { mutableStateOf(false) }
     var scannedReceipt by remember { mutableStateOf<ArcaReceipt?>(null) }
@@ -98,6 +120,18 @@ fun SharedGroupScreen(
 
     LaunchedEffect(viewModel) { viewModel.left.collect { currentOnBack() } }
     ReconnectEffect { viewModel.load(silent = true) }
+    // Varias personas cargan cosas en el grupo: mientras la pantalla está a la vista se trae lo último
+    // cada 15 segundos (y apenas se vuelve a la app), y también al cambiar de pestaña
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.load(silent = true)
+                delay(GROUP_REFRESH_MS)
+            }
+        }
+    }
+    LaunchedEffect(tab) { viewModel.load(silent = true) }
 
     val success = uiState as? SharedGroupUiState.Success
     val colors = MaterialTheme.colorScheme
@@ -172,12 +206,30 @@ fun SharedGroupScreen(
                 onShareInvite = { share(InviteLinks.shareMessage(state.group.name, state.group.inviteCode)) },
                 onOpen = viewModel::open,
                 onScan = { scanning = true },
+                period = period,
+                today = todayDate,
+                onShiftPeriod = { steps ->
+                    if (period.canShift && !(steps > 0 && period.isCurrentOrFuture(todayDate))) period = period.shift(steps)
+                },
+                onOpenPeriodSheet = { showPeriodSheet = true },
             )
         }
     }
 
     val group = success?.group ?: return
     val myUserId = success.myUserId
+
+    if (showPeriodSheet) {
+        PeriodSheet(
+            current = period,
+            today = todayDate,
+            onApply = {
+                period = it
+                showPeriodSheet = false
+            },
+            onDismiss = { showPeriodSheet = false },
+        )
+    }
 
     if (scanning) {
         ReceiptScannerDialog(
@@ -203,6 +255,19 @@ fun SharedGroupScreen(
                 },
             )
             SheetOption(
+                icon = PixelIcon.Shared,
+                title = "Cómo se reparte",
+                detail = when {
+                    group.isCreator(myUserId) -> "Partes iguales o un porcentaje para cada persona."
+                    group.customShares != null -> "Con porcentajes que eligió quien creó el grupo."
+                    else -> "En partes iguales. Lo decide quien creó el grupo."
+                },
+                onClick = {
+                    showOptions = false
+                    viewModel.open(SharedGroupDialog.Shares)
+                },
+            )
+            SheetOption(
                 icon = PixelIcon.Exit,
                 title = "Salir del grupo",
                 detail = if (group.activeMembers.size == 1) "Sos la única persona: el grupo se borra." else null,
@@ -218,6 +283,11 @@ fun SharedGroupScreen(
         SharedGroupDialog.None -> Unit
         SharedGroupDialog.AddExpense -> AddExpenseDialog(
             peopleCount = group.activeMembers.size,
+            customShares = group.customShares?.let { shares ->
+                group.activeMembers.map { member ->
+                    (if (member.userId == myUserId) "vos" else member.name) to (shares[member.userId] ?: 0)
+                }
+            },
             busy = busy,
             error = dialogError,
             scanned = scannedReceipt,
@@ -267,6 +337,15 @@ fun SharedGroupScreen(
             enabled = !busy,
             error = dialogError,
         )
+        SharedGroupDialog.Shares -> SharesDialog(
+            group = group,
+            myUserId = myUserId,
+            canEdit = group.isCreator(myUserId),
+            busy = busy,
+            error = dialogError,
+            onSave = viewModel::saveShares,
+            onDismiss = viewModel::dismissDialog,
+        )
         SharedGroupDialog.Leave -> {
             val balance = group.balanceOf(myUserId)
             val warning = when {
@@ -301,7 +380,12 @@ private fun GroupContent(
     onShareInvite: () -> Unit,
     onOpen: (SharedGroupDialog) -> Unit,
     onScan: () -> Unit,
+    period: PeriodFilter,
+    today: LocalDate,
+    onShiftPeriod: (Int) -> Unit,
+    onOpenPeriodSheet: () -> Unit,
 ) {
+    val periodExpenses = remember(group.expenses, period) { group.expenses.filter { it.spentAt in period } }
     val alone = group.activeMembers.size == 1
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(Spacing.Section),
@@ -338,6 +422,11 @@ private fun GroupContent(
 
         when (tab) {
             GroupTab.Expenses -> {
+                // Período y cuánto se gastó en él (quién pagó qué), como en la pantalla de Gastos
+                item(key = "period") {
+                    PeriodBar(period = period, today = today, onShift = onShiftPeriod, onOpenFilters = onOpenPeriodSheet)
+                }
+                item(key = "period-spending") { PeriodSpendingCard(group = group, expenses = periodExpenses) }
                 item(key = "add-expense") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PixelButton(
@@ -358,11 +447,14 @@ private fun GroupContent(
                 }
                 if (group.expenses.isEmpty()) {
                     item(key = "no-expenses") { EmptyHint("Todavía no hay gastos. Cargá lo que pagaste y se reparte solo.") }
+                } else if (periodExpenses.isEmpty()) {
+                    item(key = "no-expenses-period") { EmptyHint("No hay gastos en este período.") }
                 }
-                items(group.expenses, key = { it.id }) { expense ->
+                items(periodExpenses, key = { it.id }) { expense ->
                     ExpenseRow(
                         expense = expense,
                         group = group,
+                        myUserId = myUserId,
                         isMine = expense.paidBy == myUserId,
                         onDelete = { onOpen(SharedGroupDialog.DeleteExpense(expense)) },
                     )
@@ -451,17 +543,37 @@ private fun SummaryCard(group: SharedGroup, myUserId: String) {
             color = colors.onSurfaceVariant,
         )
         if (group.activeMembers.size > 1) {
+            Text(
+                text = if (group.customShares != null) {
+                    "Los gastos se reparten con los porcentajes que eligió quien creó el grupo."
+                } else {
+                    "Los gastos se reparten en partes iguales, también con quienes se suman después."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        if (group.activeMembers.size > 1) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(colors.outlineVariant))
             group.activeMembers.forEach { member ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (member.userId == myUserId) "${member.name} (vos)" else member.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                    // Nombre y cuánto pone de cada gasto; el saldo queda alineado a la derecha
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (member.userId == myUserId) "${member.name} (vos)" else member.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Text(
+                            text = " ${group.sharePercents[member.userId] ?: 0}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.secondary,
+                            maxLines = 1,
+                        )
+                    }
                     val balance = group.balanceOf(member.userId)
                     Text(
                         text = when {
@@ -555,6 +667,78 @@ private fun InviteCard(code: String, highlighted: Boolean, onShare: () -> Unit) 
     }
 }
 
+/** Colores para las personas en el gráfico del grupo. */
+private val MemberColors = listOf(
+    Color(0xFFC8F25F), Color(0xFF5CC8F2), Color(0xFFFBBF24), Color(0xFFA78BFA), Color(0xFF2DD4BF), Color(0xFFFB923C),
+)
+
+/**
+ * Cuánto se gastó en el período y quién lo pagó, con una torta por persona.
+ * Los pagos para saldar no cuentan: no son gastos.
+ */
+@Composable
+private fun PeriodSpendingCard(group: SharedGroup, expenses: List<SharedExpense>) {
+    val colors = MaterialTheme.colorScheme
+    val spending = expenses.filter { !it.isSettlement }
+    val total = spending.sumOf { it.amountCents }
+    val byPayer = spending.groupBy { it.paidBy }
+        .mapValues { (_, list) -> list.sumOf { it.amountCents } }
+        .entries.sortedByDescending { it.value }
+    val emptyColor = colors.outlineVariant
+
+    Column(cardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "GASTADO EN EL PERÍODO",
+            style = CaprichoTheme.pixelText.tag.copy(fontSize = 11.sp),
+            color = colors.onSurfaceVariant,
+        )
+        Text(
+            text = total.centsText(),
+            style = CaprichoTheme.pixelText.title.copy(fontSize = 20.sp, lineHeight = 26.sp),
+            color = colors.onSurface,
+        )
+        if (byPayer.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Canvas(Modifier.size(88.dp)) {
+                    var start = -90f
+                    byPayer.forEachIndexed { index, (_, cents) ->
+                        val sweep = (cents.toDouble() / total * 360.0).toFloat()
+                        drawArc(MemberColors[index % MemberColors.size], start, sweep, useCenter = true)
+                        start += sweep
+                    }
+                    if (total <= 0L) drawArc(emptyColor, -90f, 360f, useCenter = true)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "QUIÉN PAGÓ",
+                        style = CaprichoTheme.pixelText.tag.copy(fontSize = 10.sp),
+                        color = colors.onSurfaceVariant,
+                    )
+                    byPayer.forEachIndexed { index, (userId, cents) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(MemberColors[index % MemberColors.size]))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = group.memberName(userId),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = cents.centsText(),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Código de invitación grande, para dictarlo si el link no anda. */
 @Composable
 private fun InviteCode(code: String) {
@@ -584,15 +768,24 @@ private fun SharedExpense.label(group: SharedGroup): String =
     if (isSettlement) "Pago a ${group.memberName(splitAmong.firstOrNull().orEmpty())}" else title ?: "Gasto"
 
 @Composable
-private fun ExpenseRow(expense: SharedExpense, group: SharedGroup, isMine: Boolean, onDelete: () -> Unit) {
+private fun ExpenseRow(expense: SharedExpense, group: SharedGroup, myUserId: String, isMine: Boolean, onDelete: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val payer = group.memberName(expense.paidBy)
     val detail = if (expense.isSettlement) {
         "$payer le pagó a ${group.memberName(expense.splitAmong.firstOrNull().orEmpty())} · ${expense.spentAt.shortDate()}"
     } else {
         val share = SharedBalanceCalculator.shares(expense.amountCents, expense.splitAmong.size.coerceAtLeast(1)).last()
-        val each = if (expense.splitAmong.size > 1) " · ${share.centsText()} c/u" else ""
-        "Pagó $payer · ${expense.spentAt.shortDate()}$each"
+        // Quien se suma al grupo entra en el reparto de los gastos anteriores (migración 0004),
+        // así que un gasto de una sola persona solo queda si estaba sola en el grupo
+        val myShare = group.shareOf(expense, myUserId)
+        val split = when {
+            expense.splitAmong.size > 1 && group.customShares != null ->
+                if (myShare > 0) " · tu parte ${myShare.centsText()}" else ""
+            expense.splitAmong.size > 1 -> " · ${share.centsText()} c/u"
+            expense.splitAmong.singleOrNull() == expense.paidBy -> " · solo de $payer"
+            else -> " · para ${group.memberName(expense.splitAmong.firstOrNull().orEmpty())}"
+        }
+        "Pagó $payer · ${expense.spentAt.shortDate()}$split"
     }
     Row(
         modifier = cardModifier(),
@@ -698,9 +891,128 @@ private fun SharedGoalCard(
     }
 }
 
+/**
+ * Cómo se reparten los gastos del grupo: partes iguales o un porcentaje por persona.
+ * Solo quien creó el grupo lo puede cambiar; los demás lo ven para saber cuánto pone cada uno.
+ */
+@Composable
+private fun SharesDialog(
+    group: SharedGroup,
+    myUserId: String,
+    canEdit: Boolean,
+    busy: Boolean,
+    error: String?,
+    onSave: (Map<String, Int>?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val members = group.activeMembers
+    var custom by remember { mutableStateOf(group.customShares != null) }
+    val percents = remember {
+        mutableStateMapOf<String, Int>().apply { putAll(group.sharePercents) }
+    }
+    val total = members.sumOf { percents[it.userId] ?: 0 }
+    val canSave = canEdit && !busy && (!custom || total == 100) && members.size > 1
+
+    PixelDialog(
+        onDismiss = onDismiss,
+        title = "Cómo se reparte",
+        actions = {
+            if (canEdit) {
+                PixelButton(
+                    text = if (busy) "Guardando..." else "Guardar",
+                    onClick = { onSave(if (custom) members.associate { it.userId to (percents[it.userId] ?: 0) } else null) },
+                    enabled = canSave,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            PixelTextButton(text = if (canEdit) "Cancelar" else "Cerrar", onClick = onDismiss)
+        },
+    ) {
+        Text(
+            text = if (canEdit) {
+                "Por defecto cada gasto se reparte en partes iguales. Si alguien gana más, podés hacer que ponga más: " +
+                    "el porcentaje se aplica a todos los gastos del grupo."
+            } else {
+                "Quien creó el grupo decide cómo se reparten los gastos. Así queda hoy:"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+        if (canEdit) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelChip(text = "Partes iguales", selected = !custom, onClick = {
+                    custom = false
+                    percents.putAll(
+                        SharedBalanceCalculator.weightedShares(100, List(members.size) { 1 })
+                            .mapIndexed { index, part -> members[index].userId to part.toInt() },
+                    )
+                })
+                PixelChip(text = "Porcentajes", selected = custom, onClick = { custom = true })
+            }
+        }
+        members.forEach { member ->
+            val value = percents[member.userId] ?: 0
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (member.userId == myUserId) "${member.name} (vos)" else member.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canEdit && custom) {
+                    PixelIconButton(
+                        icon = PixelIcon.ArrowLeft,
+                        contentDescription = "Bajar el porcentaje de ${member.name}",
+                        onClick = { percents[member.userId] = (value - 5).coerceAtLeast(0) },
+                        buttonSize = 40.dp,
+                        enabled = value > 0,
+                    )
+                }
+                Text(
+                    text = "$value%",
+                    style = CaprichoTheme.pixelText.tag.copy(fontSize = 15.sp),
+                    color = colors.secondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(64.dp),
+                )
+                if (canEdit && custom) {
+                    PixelIconButton(
+                        icon = PixelIcon.ArrowRight,
+                        contentDescription = "Subir el porcentaje de ${member.name}",
+                        onClick = { percents[member.userId] = (value + 5).coerceAtMost(100) },
+                        buttonSize = 40.dp,
+                        enabled = value < 100,
+                    )
+                }
+            }
+        }
+        if (canEdit && custom) {
+            Text(
+                text = if (total == 100) "Total: 100%" else "Total: $total% (tiene que sumar 100%)",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (total == 100) CaprichoTheme.impact.good else colors.error,
+            )
+        }
+        if (canEdit) {
+            Text(
+                text = "Si alguien se suma o sale del grupo, vuelve a partes iguales.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        DialogError(error)
+    }
+}
+
 @Composable
 private fun AddExpenseDialog(
     peopleCount: Int,
+    /** (nombre, porcentaje) de cada integrante si el grupo tiene porcentajes; null = partes iguales. */
+    customShares: List<Pair<String, Int>>? = null,
     busy: Boolean,
     error: String?,
     onConfirm: (title: String, amountCents: Long) -> Unit,
@@ -740,13 +1052,21 @@ private fun AddExpenseDialog(
         )
         PixelAmountField(value = amountText, onValueChange = { amountText = it }, label = "¿Cuánto?")
         Text(
-            text = if (peopleCount > 1 && amount > 0) {
+            text = if (customShares != null && amount > 0) {
+                val parts = SharedBalanceCalculator.weightedShares(amount.pesosToCents(), customShares.map { it.second })
+                "Lo pagaste vos y se reparte: " + customShares.mapIndexed { index, (name, percent) ->
+                    "$name ${percent}% (${parts[index].centsText()})"
+                }.joinToString(", ") + "."
+            } else if (customShares != null) {
+                "Lo pagaste vos y se reparte con los porcentajes del grupo: " +
+                    customShares.joinToString(", ") { (name, percent) -> "$name ${percent}%" } + "."
+            } else if (peopleCount > 1 && amount > 0) {
                 val each = SharedBalanceCalculator.shares(amount.pesosToCents(), peopleCount).last()
                 "Lo pagaste vos y se reparte entre las $peopleCount personas: ${each.centsText()} cada una."
             } else if (peopleCount > 1) {
                 "Lo pagaste vos y se reparte en partes iguales entre las $peopleCount personas del grupo."
             } else {
-                "Lo pagaste vos. Cuando se sumen otras personas, los gastos nuevos se reparten entre todos."
+                "Lo pagaste vos. Cuando se sumen otras personas, este gasto también se reparte entre todos."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

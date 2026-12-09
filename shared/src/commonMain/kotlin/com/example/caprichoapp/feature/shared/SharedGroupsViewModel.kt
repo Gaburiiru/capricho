@@ -67,7 +67,12 @@ class SharedGroupsViewModel(
             }
             repository.getGroups()
                 .onSuccess { _uiState.value = SharedGroupsUiState.Success(it, myId) }
-                .onFailure { _uiState.value = SharedGroupsUiState.Error("No se pudieron cargar tus grupos") }
+                .onFailure {
+                    // Una actualización en segundo plano que falla no borra la lista que ya se ve
+                    if (!silent || _uiState.value !is SharedGroupsUiState.Success) {
+                        _uiState.value = SharedGroupsUiState.Error("No se pudieron cargar tus grupos")
+                    }
+                }
         }
     }
 

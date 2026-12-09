@@ -33,6 +33,9 @@ sealed interface SharedGroupDialog {
     data class DeleteExpense(val expense: SharedExpense) : SharedGroupDialog
     data class DeleteGoal(val goal: SharedGoal) : SharedGroupDialog
     data object Leave : SharedGroupDialog
+
+    /** Cómo se reparten los gastos (porcentajes); solo lo edita quien creó el grupo. */
+    data object Shares : SharedGroupDialog
 }
 
 class SharedGroupViewModel(
@@ -74,7 +77,10 @@ class SharedGroupViewModel(
             repository.getGroup(groupId)
                 .onSuccess { _uiState.value = SharedGroupUiState.Success(it, myId) }
                 .onFailure {
-                    _uiState.value = SharedGroupUiState.Error(it.sharedMessage("No se pudo cargar el grupo"))
+                    // Una actualización en segundo plano que falla no borra lo que ya se ve
+                    if (!silent || _uiState.value !is SharedGroupUiState.Success) {
+                        _uiState.value = SharedGroupUiState.Error(it.sharedMessage("No se pudo cargar el grupo"))
+                    }
                 }
         }
     }
@@ -118,6 +124,11 @@ class SharedGroupViewModel(
 
     fun deleteGoal(goal: SharedGoal) {
         runAction("No se pudo borrar la meta", sound = Sfx.Delete) { repository.deleteGoal(goal.id) }
+    }
+
+    /** Guarda los porcentajes de cada integrante; null = partes iguales. */
+    fun saveShares(percents: Map<String, Int>?) {
+        runAction("No se pudieron guardar los porcentajes") { repository.setShares(groupId, percents) }
     }
 
     fun leave() {

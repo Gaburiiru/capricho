@@ -70,6 +70,18 @@ class SupabaseSharedGroupRepository(
             .decodeAs<String>()
     }
 
+    override suspend fun setShares(groupId: String, percents: Map<String, Int>?): Result<Unit> = runCatchingCancellable {
+        requireUserId()
+        supabase.postgrest.rpc(
+            "set_group_shares",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_shares", buildJsonObject { percents?.forEach { (userId, percent) -> put(userId, percent) } })
+            },
+        )
+        Unit
+    }
+
     override suspend fun leaveGroup(groupId: String): Result<Unit> = runCatchingCancellable {
         requireUserId()
         supabase.postgrest.rpc("leave_shared_group", buildJsonObject { put("p_group_id", groupId) })
@@ -150,8 +162,8 @@ class SupabaseSharedGroupRepository(
 
         /** Todo el grupo en un solo pedido, con sus tablas hijas anidadas. */
         private val GROUP_COLUMNS = Columns.raw(
-            "id,name,invite_code," +
-                "group_members(user_id,display_name,left_at)," +
+            "id,name,invite_code,created_by," +
+                "group_members(user_id,display_name,left_at,share_percent)," +
                 "shared_expenses(id,paid_by,title,amount,split_among,is_settlement,spent_at,created_at)," +
                 "shared_goals(id,title,target_amount,created_by,created_at," +
                 "shared_goal_contributions(id,user_id,amount))",

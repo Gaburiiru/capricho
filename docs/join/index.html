@@ -4,56 +4,129 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0E1610">
   <title>Invitación a Capricho</title>
   <!--
     Página puente de las invitaciones a grupos compartidos (ver core/invite/InviteLinks.kt).
     WhatsApp no vuelve tocable un link "capricho://", así que se comparte este link https:
     la página abre la app con capricho://join?c=CÓDIGO y, si no puede, muestra el código.
     Se publica con GitHub Pages (Settings → Pages → rama main, carpeta /docs).
+    Mismo estilo que la app: bicho virtual de los 90, fuentes Silkscreen y Departure Mono (SIL OFL).
   -->
   <style>
-    :root { color-scheme: light dark; }
+    @font-face { font-family: "Silkscreen"; src: url("fonts/Silkscreen-Regular.ttf") format("truetype"); font-display: swap; }
+    @font-face { font-family: "Departure Mono"; src: url("fonts/DepartureMono-Regular.woff2") format("woff2"); font-display: swap; }
+
+    /* "Tamagotchi de noche" (oscuro) y "de día" (claro), los mismos colores que la app */
+    :root {
+      color-scheme: dark light;
+      --bg: #0E1610; --ink: #E2E8DE; --muted: #9AA89C; --primary: #C8F560; --on-primary: #1A2600;
+      --shell: #FF9DB5; --shell-dark: #4A0F22; --lcd: #0B110C; --lcd-ink: #C8F560; --card: #1E2B22; --line: #3A4D3F;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #F1F5DF; --ink: #1F2A12; --muted: #56634A; --primary: #3A7000; --on-primary: #F1F5DF;
+        --shell: #FF9DB5; --shell-dark: #4A0F22; --lcd: #0B110C; --lcd-ink: #C8F560; --card: #FAFCEF; --line: #8FA27A;
+      }
+    }
+
+    * { box-sizing: border-box; }
     body {
       margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: #f6efe4; color: #2b2118;
+      background: var(--bg); color: var(--ink);
+      font: 15px/1.55 "Departure Mono", ui-monospace, Menlo, Consolas, monospace;
     }
-    @media (prefers-color-scheme: dark) { body { background: #1d1813; color: #f3e9dc; } .card { background: #2a231c !important; } }
-    .card {
-      max-width: 360px; margin: 24px; padding: 28px 24px; text-align: center;
-      background: #fffaf2; border: 3px solid #2b2118; box-shadow: 6px 6px 0 #2b2118;
+    main { width: 100%; max-width: 380px; margin: 24px; }
+
+    /* Carcasa rosa con pantalla LCD, como el bicho de la app */
+    .shell {
+      background: var(--shell); border: 4px solid var(--shell-dark); box-shadow: 6px 6px 0 rgba(74, 15, 34, .55);
+      padding: 14px 16px 18px; text-align: center;
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
     }
-    h1 { font-size: 20px; letter-spacing: 2px; margin: 0 0 8px; }
-    p { line-height: 1.5; margin: 10px 0; }
-    .code { font: bold 34px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 6px; margin: 16px 0; }
+    .brand { font-family: "Silkscreen", monospace; color: var(--shell-dark); letter-spacing: 4px; font-size: 13px; margin-bottom: 10px; }
+    .lcd {
+      position: relative; background: var(--lcd); border: 3px solid var(--shell-dark); padding: 18px 14px 16px;
+      color: var(--lcd-ink); overflow: hidden;
+    }
+    /* Líneas de barrido del monitor */
+    .lcd::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(to bottom, rgba(0,0,0,.18) 0 2px, transparent 2px 4px);
+    }
+    .capi { width: 96px; height: 80px; image-rendering: pixelated; animation: bob 1.2s steps(2) infinite; }
+    @keyframes bob { 50% { transform: translateY(-4px); } }
+    .lcd-text { font-family: "Silkscreen", monospace; font-size: 13px; letter-spacing: 1px; margin: 12px 0 0; text-transform: uppercase; }
+
+    .panel {
+      margin-top: 18px; background: var(--card); border: 3px solid var(--line); padding: 18px 16px; text-align: center;
+      clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+    }
+    .tag { font-family: "Silkscreen", monospace; color: var(--primary); letter-spacing: 2px; font-size: 12px; margin: 0 0 6px; }
+    p { margin: 8px 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .code {
+      font-family: "Silkscreen", monospace; font-size: 34px; letter-spacing: 8px; color: var(--ink);
+      margin: 10px 0 4px; padding-left: 8px; user-select: all;
+    }
     .button {
-      display: block; margin: 18px 0 8px; padding: 14px; text-decoration: none; font-weight: bold;
-      background: #e8743b; color: #fff; border: 3px solid #2b2118; box-shadow: 4px 4px 0 #2b2118;
+      display: block; margin: 16px 0 6px; padding: 14px; text-decoration: none; text-transform: uppercase;
+      font-family: "Silkscreen", monospace; letter-spacing: 2px; font-size: 15px;
+      background: var(--primary); color: var(--on-primary); box-shadow: 4px 4px 0 rgba(0,0,0,.45);
+      clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
     }
-    .muted { font-size: 14px; opacity: .75; }
+    .button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgba(0,0,0,.45); }
     .hidden { display: none; }
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>CAPRICHO</h1>
-    <div id="ok" class="hidden">
-      <p>Te invitaron a un grupo para compartir gastos y metas.</p>
+  <main>
+    <section class="shell" aria-label="Capricho">
+      <div class="brand">CAPRICHO</div>
+      <div class="lcd">
+        <svg id="capi" class="capi" viewBox="0 0 12 10" role="img" aria-label="Capi, la mascota de Capricho" shape-rendering="crispEdges"></svg>
+        <p id="lcd-text" class="lcd-text">¡Te invitaron a un grupo!</p>
+      </div>
+    </section>
+
+    <section id="ok" class="panel hidden">
+      <p class="tag">GASTOS Y METAS EN GRUPO</p>
+      <p>Sumate para repartir gastos y ahorrar juntos.</p>
       <a id="open" class="button" href="#">Abrir en Capricho</a>
-      <p class="muted">Si no se abre, entrá a la app → <b>Compartidos</b> → <b>Unirme</b> y escribí este código:</p>
+      <p class="muted">Si no se abre, entrá a la app → <b>Compartidos</b> → <b>+</b> → <b>Unirme con código</b> y escribí:</p>
       <div id="code" class="code"></div>
       <p class="muted">¿No tenés la app? Pedile el instalador a quien te invitó.</p>
-    </div>
-    <div id="bad" class="hidden">
+    </section>
+
+    <section id="bad" class="panel hidden">
+      <p class="tag">LINK ROTO</p>
       <p>Este link de invitación no es válido. Pedí que te lo manden de nuevo.</p>
-    </div>
+    </section>
   </main>
   <script>
     (function () {
+      // Capi contento, dibujado con la misma grilla de 12x10 que en la app
+      var rows = [
+        "..BB.HH.BB..", ".BBBBHHBBBB.", "BBBBBBBBBBBB", "BBBKBBBBKBBB", "BBKBKBBKBKBB",
+        "BPPBBNNBBPPB", "BBBBBNNBBBBB", "BBBBKKKKBBBB", ".BBBBBBBBBB.", "..BBBBBBBB.."
+      ];
+      var palette = { B: "#C8F560", K: "#0B110C", P: "#FF9DB5", N: "#E4FBA6", H: "#FF9DB5" };
+      var svg = document.getElementById("capi");
+      rows.forEach(function (row, y) {
+        row.split("").forEach(function (c, x) {
+          if (!palette[c]) return;
+          var r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", 1); r.setAttribute("height", 1);
+          r.setAttribute("fill", palette[c]);
+          svg.appendChild(r);
+        });
+      });
+
       // Mismo alfabeto que la base: sin I, O, 0 ni 1
       var raw = new URLSearchParams(location.search).get("c") || "";
       var code = raw.trim().toUpperCase();
       if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+        document.getElementById("lcd-text").textContent = "Uy, este link no anda";
         document.getElementById("bad").classList.remove("hidden");
         return;
       }
