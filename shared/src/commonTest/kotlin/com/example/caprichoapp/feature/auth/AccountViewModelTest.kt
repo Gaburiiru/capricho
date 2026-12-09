@@ -31,6 +31,7 @@ class AccountViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun AccountViewModel.fillSignUp(salary: String = "1500000") {
+        onModeChange(AccountMode.SIGN_UP)
         onNameChange("Lucía")
         onNicknameChange("Lu")
         onSalaryChange(salary)
@@ -57,9 +58,16 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `la pantalla abre en ingresar y crear cuenta es la segunda opcion`() = runTest {
+        val vm = AccountViewModel(FakeAuthRepository(), FakeProfileRepository())
+        assertEquals(AccountMode.SIGN_IN, vm.uiState.value.mode)
+    }
+
+    @Test
     fun `sin datos validos no se crea la cuenta`() = runTest {
         val auth = FakeAuthRepository()
         val vm = AccountViewModel(auth, FakeProfileRepository())
+        vm.onModeChange(AccountMode.SIGN_UP)
 
         vm.onEmailChange("mal")
         vm.onPasswordChange("123")

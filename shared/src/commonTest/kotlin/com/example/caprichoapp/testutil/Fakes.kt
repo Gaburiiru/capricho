@@ -1,5 +1,6 @@
 package com.example.caprichoapp.testutil
 
+import com.example.caprichoapp.domain.auth.RecoveryLink
 import com.example.caprichoapp.domain.model.Category
 import com.example.caprichoapp.domain.model.Expense
 import com.example.caprichoapp.domain.model.Profile
@@ -44,6 +45,31 @@ class FakeAuthRepository(initial: AuthState = AuthState.SignedOut) : AuthReposit
         failWith?.let { return Result.failure(it) }
         signIns += email to password
         state.value = AuthState.SignedIn("u1")
+        return Result.success(Unit)
+    }
+
+    /** Si no es null, la recuperación de contraseña (mail, link, cambio) falla con este error. */
+    var recoveryFailWith: Throwable? = null
+    val resetEmails = mutableListOf<String>()
+    val openedLinks = mutableListOf<RecoveryLink>()
+    val newPasswords = mutableListOf<String>()
+
+    override suspend fun sendPasswordReset(email: String): Result<Unit> {
+        recoveryFailWith?.let { return Result.failure(it) }
+        resetEmails += email
+        return Result.success(Unit)
+    }
+
+    override suspend fun openRecoverySession(link: RecoveryLink): Result<Unit> {
+        recoveryFailWith?.let { return Result.failure(it) }
+        openedLinks += link
+        state.value = AuthState.SignedIn("u1")
+        return Result.success(Unit)
+    }
+
+    override suspend fun updatePassword(password: String): Result<Unit> {
+        recoveryFailWith?.let { return Result.failure(it) }
+        newPasswords += password
         return Result.success(Unit)
     }
 }

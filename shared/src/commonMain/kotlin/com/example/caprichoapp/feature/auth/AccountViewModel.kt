@@ -28,7 +28,8 @@ enum class AccountMode {
 }
 
 data class AccountUiState(
-    val mode: AccountMode = AccountMode.SIGN_UP,
+    // Se abre en Ingresar: quien toca "Iniciar sesión" casi siempre ya tiene cuenta
+    val mode: AccountMode = AccountMode.SIGN_IN,
     val name: String = "",
     val nickname: String = "",
     val salary: String = "", // solo dígitos
@@ -46,6 +47,16 @@ data class AccountUiState(
     val savedProfile: Profile? = null,
     /** Si no es null, se muestra "¿seguro que tu sueldo es X?" con este monto. */
     val lowSalaryToConfirm: Double? = null,
+    /** Si no es null, está abierto el "¿Olvidaste tu contraseña?". */
+    val forgot: ForgotPasswordForm? = null,
+)
+
+/** Pedir el correo para elegir otra contraseña. */
+data class ForgotPasswordForm(
+    val email: String = "",
+    val emailError: EmailError? = null,
+    val isSending: Boolean = false,
+    val error: String? = null,
 )
 
 class AccountViewModel(
@@ -88,6 +99,47 @@ class AccountViewModel(
 
     fun onPasswordChange(value: String) = _uiState.update {
         it.copy(password = value, passwordError = null, errorMessage = null, infoMessage = null)
+    }
+
+    /** Abre el "¿Olvidaste tu contraseña?" con el correo que ya había escrito. */
+    fun onForgotPassword() = _uiState.update {
+        if (it.isSubmitting) it else it.copy(forgot = ForgotPasswordForm(email = it.email), errorMessage = null, infoMessage = null)
+    }
+
+    fun onForgotEmailChange(value: String) = _uiState.update {
+        it.copy(forgot = it.forgot?.copy(email = value, emailError = null, error = null))
+    }
+
+    fun onForgotDismiss() = _uiState.update { if (it.forgot?.isSending == true) it else it.copy(forgot = null) }
+
+    fun onForgotSubmit() {
+        val form = _uiState.value.forgot ?: return
+        if (form.isSending) return
+        AccountValidator.validateEmail(form.email)?.let { error ->
+            _uiState.update { it.copy(forgot = form.copy(emailError = error)) }
+            return
+        }
+        val email = AccountValidator.normalizeEmail(form.email)
+        _uiState.update { it.copy(forgot = form.copy(isSending = true, error = null)) }
+        viewModelScope.launch {
+            authRepository.sendPasswordReset(email)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            forgot = null,
+                            email = email,
+                            password = "",
+                            infoMessage = "Si $email tiene una cuenta, te llega un correo con un link para " +
+                                "elegir otra contraseña. Abrilo desde este celular.",
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(forgot = it.forgot?.copy(isSending = false, error = error.toAuthMessage()))
+                    }
+                }
+        }
     }
 
     fun onSubmit(skipLowSalaryCheck: Boolean = false) {
@@ -223,6 +275,8 @@ internal fun Throwable.toAuthMessage(): String {
             "Primero confirmá tu correo: revisá tu bandeja de entrada."
         "rate limit" in text || "too many" in text ->
             "Hiciste muchos intentos seguidos. Esperá un momento y probá de nuevo."
+        "same_password" in text || "should be different" in text ->
+            "Tiene que ser distinta de la contraseña anterior."
         "password" in text && ("weak" in text || "at least" in text || "characters" in text) ->
             "Esa contraseña es muy débil. Probá con una más larga."
         else -> "No pudimos conectarnos. Revisá tu conexión e intentá de nuevo."

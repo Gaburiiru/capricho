@@ -299,6 +299,30 @@ enum class PixelIcon(val rows: List<String>) {
             "X.....X",
         ),
     ),
+    /** Ojo abierto: mostrar la contraseña. */
+    Eye(
+        listOf(
+            "...XXX...",
+            ".XX...XX.",
+            "X...X...X",
+            "X..XXX..X",
+            "X...X...X",
+            ".XX...XX.",
+            "...XXX...",
+        ),
+    ),
+    /** Ojo tachado: ocultar la contraseña. */
+    EyeOff(
+        listOf(
+            "X..XXX...",
+            ".XX...XX.",
+            "X..X....X",
+            "X...X...X",
+            "X....X..X",
+            ".XX...XX.",
+            "...XXX..X",
+        ),
+    ),
 }
 
 @Composable

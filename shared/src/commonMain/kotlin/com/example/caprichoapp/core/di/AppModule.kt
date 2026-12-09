@@ -18,6 +18,7 @@ import com.example.caprichoapp.domain.repository.ProfileRepository
 import com.example.caprichoapp.domain.repository.SharedGroupRepository
 import com.example.caprichoapp.domain.repository.StrategyRepository
 import com.example.caprichoapp.feature.auth.AccountViewModel
+import com.example.caprichoapp.feature.auth.PasswordRecoveryViewModel
 import com.example.caprichoapp.feature.auth.LoginViewModel
 import com.example.caprichoapp.feature.auth.SessionViewModel
 import com.example.caprichoapp.feature.goals.GoalsViewModel
@@ -137,6 +138,7 @@ val appModule = module {
     viewModelOf(::SessionViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::AccountViewModel)
+    viewModelOf(::PasswordRecoveryViewModel)
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::PredictCaprichoViewModel)
     viewModelOf(::GoalsViewModel)

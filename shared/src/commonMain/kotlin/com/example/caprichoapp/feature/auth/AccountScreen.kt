@@ -37,6 +37,7 @@ import com.example.caprichoapp.core.designsystem.mascot.MascotMood
 import com.example.caprichoapp.core.designsystem.pixel.PixelAmountField
 import com.example.caprichoapp.core.designsystem.pixel.PixelButton
 import com.example.caprichoapp.core.designsystem.pixel.PixelCutShape
+import com.example.caprichoapp.core.designsystem.pixel.PixelDialog
 import com.example.caprichoapp.core.designsystem.pixel.PixelIcon
 import com.example.caprichoapp.core.designsystem.pixel.PixelIconButton
 import com.example.caprichoapp.core.designsystem.pixel.PixelTextButton
@@ -84,6 +85,10 @@ fun AccountScreen(
         onSubmit = { viewModel.onSubmit() },
         onConfirmLowSalary = viewModel::onConfirmLowSalary,
         onDismissLowSalary = viewModel::onDismissLowSalary,
+        onForgotPassword = viewModel::onForgotPassword,
+        onForgotEmailChange = viewModel::onForgotEmailChange,
+        onForgotSubmit = viewModel::onForgotSubmit,
+        onForgotDismiss = viewModel::onForgotDismiss,
     )
 }
 
@@ -100,6 +105,10 @@ fun AccountContent(
     onSubmit: () -> Unit,
     onConfirmLowSalary: () -> Unit = {},
     onDismissLowSalary: () -> Unit = {},
+    onForgotPassword: () -> Unit = {},
+    onForgotEmailChange: (String) -> Unit = {},
+    onForgotSubmit: () -> Unit = {},
+    onForgotDismiss: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val cardShape = remember { PixelCutShape(3.dp) }
@@ -107,6 +116,9 @@ fun AccountContent(
 
     state.lowSalaryToConfirm?.let { low ->
         LowSalaryConfirmDialog(salary = low, onConfirm = onConfirmLowSalary, onDismiss = onDismissLowSalary)
+    }
+    state.forgot?.let { form ->
+        ForgotPasswordDialog(form, onForgotEmailChange, onForgotSubmit, onForgotDismiss)
     }
 
     Column(
@@ -217,6 +229,11 @@ fun AccountContent(
                     isError = state.passwordError != null,
                 )
                 FieldMessage(text = state.passwordError?.message(), isError = true)
+                if (!signUp) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        PixelTextButton(text = "¿Olvidaste tu contraseña?", onClick = onForgotPassword)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -239,6 +256,49 @@ fun AccountContent(
 
         state.errorMessage?.let { MessageBox(it, isError = true) }
         state.infoMessage?.let { MessageBox(it, isError = false) }
+    }
+}
+
+@Composable
+private fun ForgotPasswordDialog(
+    form: ForgotPasswordForm,
+    onEmailChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    PixelDialog(
+        onDismiss = onDismiss,
+        title = "Olvidé mi contraseña",
+        actions = {
+            PixelButton(
+                text = if (form.isSending) "Enviando..." else "Enviarme el link",
+                onClick = onSend,
+                enabled = !form.isSending,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            PixelTextButton(text = "Cancelar", onClick = onDismiss)
+        },
+    ) {
+        Text(
+            text = "Escribí el correo de tu cuenta y te mandamos un link para elegir una contraseña nueva.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+        Column {
+            PixelTextField(
+                value = form.email,
+                onValueChange = onEmailChange,
+                label = "Correo",
+                placeholder = "tucorreo@mail.com",
+                maxLength = AccountValidator.MAX_EMAIL_LENGTH,
+                keyboardType = KeyboardType.Email,
+                isError = form.emailError != null,
+            )
+            FieldMessage(text = form.emailError?.message(), isError = true)
+        }
+        form.error?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 

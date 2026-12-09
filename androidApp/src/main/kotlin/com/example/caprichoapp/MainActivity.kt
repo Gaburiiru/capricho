@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.caprichoapp.core.auth.RecoveryInbox
 import com.example.caprichoapp.core.invite.InviteInbox
 
 class MainActivity : ComponentActivity() {
@@ -14,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Al recrear la actividad (rotación) el intent es el mismo: no se vuelve a ofrecer la invitación
-        if (savedInstanceState == null) InviteInbox.offer(intent?.dataString)
+        if (savedInstanceState == null) offerLink(intent?.dataString)
 
         setContent {
             App()
@@ -23,7 +24,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        InviteInbox.offer(intent.dataString)
+        offerLink(intent.dataString)
+    }
+
+    /** Invitación a un grupo o link de "Olvidé mi contraseña": cada bandeja toma el suyo. */
+    private fun offerLink(uri: String?) {
+        InviteInbox.offer(uri)
+        RecoveryInbox.offer(uri)
     }
 }
 
