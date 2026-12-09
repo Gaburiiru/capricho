@@ -1,5 +1,7 @@
 package com.example.caprichoapp.data.repository
 
+import com.example.caprichoapp.domain.repository.SaveAccountOutcome
+import com.example.caprichoapp.domain.repository.AccountInfo
 import com.example.caprichoapp.core.util.runCatchingCancellable
 import com.example.caprichoapp.domain.repository.AuthRepository
 import com.example.caprichoapp.domain.repository.AuthState
@@ -58,4 +60,22 @@ class SupabaseAuthRepository(
 
     override suspend fun signOut(): Result<Unit> =
         runCatchingCancellable { supabase.auth.signOut() }
+
+    override fun currentAccount(): AccountInfo? =
+        supabase.auth.currentUserOrNull()?.let { user -> AccountInfo(email = user.email?.takeIf { it.isNotBlank() }) }
+
+    override suspend fun saveTemporaryAccount(email: String, password: String): Result<SaveAccountOutcome> =
+        runCatchingCancellable {
+            // Supabase convierte la cuenta anónima en una con correo sin cambiar el usuario
+            val user = supabase.auth.updateUser {
+                this.email = email
+                this.password = password
+            }
+            // Con "Confirm email" activado, el correo queda pendiente hasta que se confirme
+            if (user.email.equals(email, ignoreCase = true)) {
+                SaveAccountOutcome.SAVED
+            } else {
+                SaveAccountOutcome.EMAIL_CONFIRMATION_REQUIRED
+            }
+        }
 }

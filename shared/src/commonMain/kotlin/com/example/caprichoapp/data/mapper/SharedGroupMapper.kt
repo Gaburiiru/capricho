@@ -32,12 +32,14 @@ fun SharedGroupDto.toDomain(): SharedGroup = SharedGroup(
         .sortedWith(compareByDescending<SharedExpenseDto> { it.spentAt.orEmpty() }.thenByDescending { it.createdAt.orEmpty() })
         .map { it.toDomain() },
     goals = goals.sortedBy { it.createdAt.orEmpty() }.map { it.toDomain() },
+    createdBy = createdBy,
 )
 
 fun GroupMemberDto.toDomain(): GroupMember = GroupMember(
     userId = userId,
     name = displayName,
     isActive = leftAt == null,
+    sharePercent = sharePercent,
 )
 
 fun SharedExpenseDto.toDomain(): SharedExpense = SharedExpense(

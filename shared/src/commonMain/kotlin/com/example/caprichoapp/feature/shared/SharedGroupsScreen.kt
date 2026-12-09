@@ -1,5 +1,9 @@
 package com.example.caprichoapp.feature.shared
 
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.caprichoapp.core.designsystem.components.SkeletonList
 import com.example.caprichoapp.core.designsystem.components.SheetOption
@@ -85,7 +89,16 @@ fun SharedGroupsScreen(
     }
     // Al volver de un grupo (gastos nuevos, saliste) los saldos de la lista se actualizan
     var showAddOptions by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { viewModel.load(silent = true) }
+    // Los saldos cambian cuando otros cargan gastos: se actualizan al volver a la app y cada tanto
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.load(silent = true)
+                delay(30_000)
+            }
+        }
+    }
     ReconnectEffect { viewModel.load(silent = true) }
 
     Column(

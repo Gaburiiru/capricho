@@ -17,6 +17,24 @@ enum class SignUpOutcome {
     EMAIL_CONFIRMATION_REQUIRED,
 }
 
+/** Qué tipo de cuenta tiene la sesión actual. */
+data class AccountInfo(
+    /** Correo confirmado de la cuenta; null si es temporal. */
+    val email: String?,
+) {
+    /** Cuenta temporal (anónima): si se cierra sesión o se desinstala la app, se pierden los datos. */
+    val isTemporary: Boolean get() = email.isNullOrBlank()
+}
+
+/** Qué pasó al guardar una cuenta temporal con correo y contraseña. */
+enum class SaveAccountOutcome {
+    /** Listo: la cuenta ya tiene correo y contraseña. */
+    SAVED,
+
+    /** Supabase mandó un correo para confirmar; la cuenta queda guardada al confirmarlo. */
+    EMAIL_CONFIRMATION_REQUIRED,
+}
+
 interface AuthRepository {
     val authState: Flow<AuthState>
 
@@ -25,4 +43,14 @@ interface AuthRepository {
     suspend fun signUpWithEmail(email: String, password: String): Result<SignUpOutcome>
     suspend fun signInWithEmail(email: String, password: String): Result<Unit>
     suspend fun signOut(): Result<Unit>
+
+    /** La cuenta de la sesión actual, o null si no hay sesión. */
+    fun currentAccount(): AccountInfo? = null
+
+    /**
+     * Le pone correo y contraseña a la cuenta temporal actual, conservando sus datos
+     * (el usuario de Supabase es el mismo, así que sus gastos, metas y grupos siguen ahí).
+     */
+    suspend fun saveTemporaryAccount(email: String, password: String): Result<SaveAccountOutcome> =
+        Result.failure(UnsupportedOperationException())
 }

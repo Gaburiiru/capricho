@@ -33,4 +33,11 @@ interface SharedGroupRepository {
     suspend fun addGoal(groupId: String, title: String, targetCents: Long): Result<Unit>
     suspend fun deleteGoal(goalId: String): Result<Unit>
     suspend fun contribute(goalId: String, amountCents: Long): Result<Unit>
+
+    /**
+     * Porcentaje de cada integrante activo (tienen que sumar 100). null = volver a partes iguales.
+     * Solo lo puede hacer quien creó el grupo.
+     */
+    suspend fun setShares(groupId: String, percents: Map<String, Int>?): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
 }

@@ -97,4 +97,41 @@ class SharedBalanceCalculatorTest {
         assertTrue(SharedBalanceCalculator.balances(emptyList()).isEmpty())
         assertTrue(SharedBalanceCalculator.settleUp(emptyMap()).isEmpty())
     }
+
+    @Test
+    fun `reparte por porcentaje sin perder centavos`() {
+        assertEquals(listOf(70_000L, 30_000L), SharedBalanceCalculator.weightedShares(100_000, listOf(70, 30)))
+        // 100 centavos al 33/33/34: el resto va a quien tenía el mayor resto
+        assertEquals(listOf(33L, 33L, 34L), SharedBalanceCalculator.weightedShares(100, listOf(33, 33, 34)))
+        // 10 centavos al 50/50 con un tercero en 0
+        assertEquals(listOf(5L, 5L, 0L), SharedBalanceCalculator.weightedShares(10, listOf(50, 50, 0)))
+        // Siempre suma el total
+        assertEquals(101L, SharedBalanceCalculator.weightedShares(101, listOf(70, 30)).sum())
+        // Todos en 0: partes iguales
+        assertEquals(listOf(50L, 50L), SharedBalanceCalculator.weightedShares(100, listOf(0, 0)))
+    }
+
+    @Test
+    fun `con porcentajes cada uno debe su parte y los pagos para saldar no cambian`() {
+        val percents = mapOf("ana" to 70, "beto" to 30)
+        val balances = SharedBalanceCalculator.balances(
+            listOf(
+                expense("ana", 100_000, listOf("ana", "beto")),
+                expense("beto", 10_000, listOf("ana"), settlement = true),
+            ),
+            percents,
+        )
+        // Ana pagó 100.000 y le tocaban 70.000: le deben 30.000; Beto le pagó 10.000 -> le deben 20.000
+        assertEquals(20_000L, balances["ana"])
+        assertEquals(-20_000L, balances["beto"])
+    }
+
+    @Test
+    fun `si a alguien del reparto le falta porcentaje, ese gasto va en partes iguales`() {
+        val shares = SharedBalanceCalculator.expenseShares(
+            expense("ana", 90_000, listOf("ana", "beto", "exmiembro")),
+            mapOf("ana" to 70, "beto" to 30),
+        )
+        assertEquals(listOf(30_000L, 30_000L, 30_000L), shares)
+    }
 }
